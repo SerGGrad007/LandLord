@@ -1,61 +1,65 @@
 package ru.serggrad.platform.web
 
-import org.w3c.files.File
-import org.w3c.xhr.XMLHttpRequest
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.coroutines.suspendCoroutine
-import kotlin.js.JSON
-import kotlin.js.json
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import org.w3c.files.File
+import org.w3c.xhr.XMLHttpRequest
+import ru.serggrad.platform.api.ActivatePublicationRequest
+import ru.serggrad.platform.api.ApiError
+import ru.serggrad.platform.api.CreateProjectRequest
+import ru.serggrad.platform.api.DeploymentVersion
+import ru.serggrad.platform.api.Project
+import ru.serggrad.platform.api.Publication
 
 class Api {
-    suspend fun projects(): List<Project> {
-        val data = parse(request("GET", "/api/projects"))
-        return (0 until (data.length as Int)).map { project(data[it]) }
+    private val json = Json {
+        ignoreUnknownKeys = true
     }
 
-    suspend fun create(name: String): Project = project(parse(request(
-        "POST", "/api/projects", JSON.stringify(json("name" to name)), "application/json",
-    )))
+    suspend fun projects(): List<Project> = decode(request("GET", "/api/projects"))
 
-    suspend fun history(projectId: String): List<Version> {
-        val data = parse(request("GET", "/api/projects/$projectId/deployments"))
-        return (0 until (data.length as Int)).map { index ->
-            val value = data[index]
-            Version(value.id as String, value.createdAt as String, value.fileCount as Int,
-                value.totalBytes as Double, value.isActive as Boolean)
-        }
-    }
+    suspend fun create(name: String): Project = decode(request(
+        "POST", "/api/projects",
+        body = json.encodeToString(CreateProjectRequest(name)),
+        contentType = "application/json",
+    ))
+
+    suspend fun history(projectId: String): List<DeploymentVersion> =
+        decode(request("GET", "/api/projects/$projectId/deployments"))
 
     suspend fun publication(projectId: String): Publication? = try {
-        decodePublication(parse(request("GET", "/api/projects/$projectId/publication")))
+        decode<Publication>(request("GET", "/api/projects/$projectId/publication"))
     } catch (error: ApiException) {
         if (error.status == 404 && error.code == "NOT_PUBLISHED") null else throw error
     }
 
     suspend fun upload(projectId: String, file: File, progress: (Int) -> Unit): Publication =
-        decodePublication(parse(request("POST", "/api/projects/$projectId/deployments", file,
-            "application/zip", progress)))
+        decode(request(
+            "POST", "/api/projects/$projectId/deployments",
+            file = file, contentType = "application/zip", progress = progress,
+        ))
 
-    suspend fun activate(projectId: String, deploymentId: String): Publication = decodePublication(parse(request(
+    suspend fun activate(projectId: String, deploymentId: String): Publication = decode(request(
         "PUT", "/api/projects/$projectId/publication",
-        JSON.stringify(json("deploymentId" to deploymentId)), "application/json",
-    )))
+        body = json.encodeToString(ActivatePublicationRequest(deploymentId)),
+        contentType = "application/json",
+    ))
 
-    private fun project(data: dynamic) = Project(data.id as String, data.name as String, data.createdAt as String)
-
-    private fun decodePublication(data: dynamic) : Publication = Publication(data.deployment.id as String, data.url as String)
-
-    private fun parse(text: String): dynamic = try {
-        JSON.parse<dynamic>(text)
-    } catch (_: Throwable) {
+    private inline fun <reified T> decode(text: String): T = try {
+        json.decodeFromString<T>(text)
+    } catch (_: SerializationException) {
         throw ApiException(0, "INVALID_RESPONSE")
     }
 
     private suspend fun request(
         method: String,
         path: String,
-        body: dynamic = null,
+        body: String? = null,
+        file: File? = null,
         contentType: String? = null,
         progress: ((Int) -> Unit)? = null,
     ): String = suspendCoroutine { continuation ->
@@ -69,8 +73,8 @@ class Api {
                 continuation.resume(xhr.responseText)
             } else {
                 val code = try {
-                    parse(xhr.responseText).code as? String ?: "HTTP_ERROR"
-                } catch (_: Throwable) { "HTTP_ERROR" }
+                    json.decodeFromString<ApiError>(xhr.responseText).code
+                } catch (_: SerializationException) { "HTTP_ERROR" }
                 continuation.resumeWithException(ApiException(xhr.status.toInt(), code))
             }
         }
@@ -86,6 +90,6 @@ class Api {
                 )
             }
         }
-        xhr.send(body)
+        if (file != null) xhr.send(file) else xhr.send(body)
     }
 }

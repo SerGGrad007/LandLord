@@ -1,8 +1,8 @@
-# Web client
+# LandLord web client
 
 The `web` module is a Kotlin/JS browser application. Its Russian management UI
 creates projects, uploads ZIP files, opens publications and activates saved versions.
-It uses the same HTTP contracts as the PowerShell examples.
+It shares serializable API contracts with the backend through the `shared` module.
 
 ## Run
 
@@ -69,13 +69,14 @@ authentication and is a local prototype; keep the existing localhost binding.
 
 - `Api.kt`: XMLHttpRequest wrapped in suspending functions, JSON conversion and
   upload progress. Requests time out after two minutes; mutations are never retried automatically.
-- `Models.kt`: client data types and Russian messages for API errors.
+- `shared/src/commonMain`: request and response models shared by JVM and JS.
+- `ApiErrors.kt`: client exceptions and Russian messages for API errors.
 - `Dom.kt`: DOM helpers, local date formatting and binary byte units.
 - `Main.kt`: selection, asynchronous operations, stale-response protection and rendering.
 - `index.html`: semantic shell, forms and native activation dialog.
 - `styles.css`: dark theme and responsive layout, without external fonts or UI libraries.
 
-Only JSON and browser interoperability use `dynamic`. Display names and file names
+JSON uses typed `kotlinx.serialization` models; only browser interoperability uses `dynamic`. Display names and file names
 are inserted with `textContent`, never `innerHTML`. Publication links allow only
 HTTP(S) and open with `noopener noreferrer`. Clipboard failure leaves the visible
 URL available for manual copying. Native dialogs require a current browser.

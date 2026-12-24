@@ -3,13 +3,14 @@ package ru.serggrad.platform.publishing
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.contentType
-import io.ktor.server.request.receiveChannel
 import io.ktor.server.request.receive
+import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
+import ru.serggrad.platform.api.ActivatePublicationRequest
 
 fun Route.publishingRoutes(service: PublishingService) {
     get("/api/projects/{id}/deployments") {

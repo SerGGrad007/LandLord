@@ -1,17 +1,5 @@
 package ru.serggrad.platform.web
 
-data class Project(val id: String, val name: String, val createdAt: String)
-
-data class Version(
-    val id: String,
-    val createdAt: String,
-    val fileCount: Int,
-    val totalBytes: Double,
-    val isActive: Boolean,
-)
-
-data class Publication(val deploymentId: String, val url: String)
-
 class ApiException(val status: Int, val code: String) : RuntimeException(code)
 
 fun errorMessage(error: Throwable): String = when ((error as? ApiException)?.code) {

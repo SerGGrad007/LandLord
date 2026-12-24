@@ -7,8 +7,8 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.application.log
 import io.ktor.server.engine.embeddedServer
-import io.ktor.server.netty.Netty
 import io.ktor.server.http.content.staticResources
+import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.ContentTransformationException
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
@@ -17,14 +17,14 @@ import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
+import java.nio.file.Path
 import kotlinx.coroutines.CancellationException
+import ru.serggrad.platform.api.ApiError
 import ru.serggrad.platform.database.DatabaseConfig
-import ru.serggrad.platform.project.ApiError
 import ru.serggrad.platform.project.PostgresProjectRepository
 import ru.serggrad.platform.project.ProjectRepository
 import ru.serggrad.platform.project.projectRoutes
 import ru.serggrad.platform.publishing.*
-import java.nio.file.Path
 
 fun main() {
     val host = System.getenv("HOST") ?: "127.0.0.1"

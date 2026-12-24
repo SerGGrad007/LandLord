@@ -1,4 +1,4 @@
-package ru.serggrad.platform.project
+package ru.serggrad.platform.api
 
 import kotlinx.serialization.Serializable
 
@@ -11,6 +11,3 @@ data class Project(
 
 @Serializable
 data class CreateProjectRequest(val name: String)
-
-@Serializable
-data class ApiError(val code: String, val message: String)

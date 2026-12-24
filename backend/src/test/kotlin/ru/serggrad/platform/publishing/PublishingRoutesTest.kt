@@ -4,15 +4,17 @@ import io.ktor.client.request.*
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.*
 import io.ktor.server.testing.testApplication
-import kotlinx.serialization.json.Json
-import org.junit.jupiter.api.io.TempDir
-import ru.serggrad.platform.module
-import ru.serggrad.platform.project.Project
-import ru.serggrad.platform.project.ProjectRepository
 import java.nio.file.Path
 import java.time.Instant
 import java.util.UUID
 import kotlin.test.*
+import kotlinx.serialization.json.Json
+import org.junit.jupiter.api.io.TempDir
+import ru.serggrad.platform.api.Deployment
+import ru.serggrad.platform.api.Project
+import ru.serggrad.platform.api.Publication
+import ru.serggrad.platform.module
+import ru.serggrad.platform.project.ProjectRepository
 
 class PublishingRoutesTest {
     @TempDir lateinit var root: Path

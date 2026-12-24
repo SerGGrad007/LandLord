@@ -1,11 +1,12 @@
 package ru.serggrad.platform.project
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.sql.Connection
 import java.sql.ResultSet
 import java.time.OffsetDateTime
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import ru.serggrad.platform.api.Project
 
 class PostgresProjectRepository(
     private val connectionFactory: () -> Connection,

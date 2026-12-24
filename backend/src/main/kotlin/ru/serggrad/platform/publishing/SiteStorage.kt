@@ -12,6 +12,7 @@ import java.util.UUID
 import java.util.zip.CRC32
 import java.util.zip.ZipException
 import java.util.zip.ZipFile
+import ru.serggrad.platform.api.Deployment
 
 class PublishingException(val status: Int, val code: String, message: String) : RuntimeException(message)
 

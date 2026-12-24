@@ -11,6 +11,7 @@ kotlin {
 val ktorVersion = "3.6.2"
 
 dependencies {
+    implementation(project(":shared"))
     implementation("io.ktor:ktor-server-core:$ktorVersion")
     implementation("io.ktor:ktor-server-netty:$ktorVersion")
     implementation("io.ktor:ktor-server-content-negotiation:$ktorVersion")

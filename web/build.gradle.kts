@@ -1,5 +1,6 @@
 plugins {
     kotlin("multiplatform")
+    kotlin("plugin.serialization")
 }
 
 val webDistribution by configurations.creating {
@@ -24,6 +25,7 @@ kotlin {
     }
     sourceSets {
         jsMain.dependencies {
+            implementation(project(":shared"))
             implementation("org.jetbrains.kotlin:kotlin-dom-api-compat:2.5.0")
         }
     }

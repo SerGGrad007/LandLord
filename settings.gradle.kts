@@ -5,6 +5,7 @@ pluginManagement {
     }
 }
 
-rootProject.name = "kotlin_project"
+rootProject.name = "LandLord"
+include(":shared")
 include(":backend")
 include(":web")

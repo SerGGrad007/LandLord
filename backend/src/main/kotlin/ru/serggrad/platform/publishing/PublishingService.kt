@@ -5,6 +5,9 @@ import io.ktor.utils.io.jvm.javaio.toInputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
+import ru.serggrad.platform.api.Deployment
+import ru.serggrad.platform.api.DeploymentVersion
+import ru.serggrad.platform.api.Publication
 import ru.serggrad.platform.project.ProjectRepository
 
 class PublishingService(

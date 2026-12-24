@@ -3,6 +3,8 @@
 Учебный прототип платформы для публикации статических сайтов из ZIP-архивов.
 Пользователь создаёт проект, загружает готовый сайт и управляет его версиями
 через веб-интерфейс. Backend написан на Kotlin/Ktor, frontend — на Kotlin/JS.
+Общие модели запросов и ответов находятся в модуле `shared` и используют
+`kotlinx.serialization` на обеих платформах.
 
 ## Готовые функции
 
@@ -66,8 +68,8 @@ Node.js и Yarn для сборки веб-клиента скачиваются
 Клонируйте репозиторий и выполняйте команды в его корневой папке:
 
 ```powershell
-git clone https://github.com/SerGGrad007/kotlin_project.git
-cd kotlin_project
+git clone https://github.com/SerGGrad007/LandLord.git
+cd LandLord
 
 $env:DATABASE_PASSWORD = "local-platform-dev"
 docker compose up -d --wait db
@@ -95,10 +97,12 @@ docker compose up -d --wait db
 Команды для самостоятельного запуска из корня репозитория:
 
 ```powershell
+.\gradlew.bat :shared:jvmTest :shared:jsNodeTest
 .\gradlew.bat :backend:build
 .\gradlew.bat :backend:databaseTest
 ```
 
+`shared:jvmTest` и `shared:jsNodeTest` проверяют контракт API на JVM и JavaScript.
 `build` собирает клиент и backend и запускает обычные тесты.
 `databaseTest` отдельно проверяет работу с PostgreSQL; нужны запущенная БД
 и переменная `DATABASE_PASSWORD`. Эти команды не заменяют проверку интерфейса в браузере.

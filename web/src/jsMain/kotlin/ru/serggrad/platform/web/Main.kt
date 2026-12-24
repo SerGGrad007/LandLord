@@ -1,14 +1,17 @@
 package ru.serggrad.platform.web
 
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.coroutines.startCoroutine
 import kotlinx.browser.document
 import kotlinx.browser.window
 import org.w3c.dom.HTMLAnchorElement
 import org.w3c.dom.HTMLButtonElement
 import org.w3c.dom.events.Event
 import org.w3c.files.File
-import kotlin.coroutines.Continuation
-import kotlin.coroutines.EmptyCoroutineContext
-import kotlin.coroutines.startCoroutine
+import ru.serggrad.platform.api.DeploymentVersion
+import ru.serggrad.platform.api.Project
+import ru.serggrad.platform.api.Publication
 
 fun main() {
     Dashboard().start()
@@ -20,10 +23,10 @@ private class Dashboard {
     private var selectedId: String? = window.location.hash.removePrefix("#").takeIf {
         Regex("[0-9a-fA-F-]{36}").matches(it)
     }
-    private var versions = emptyList<Version>()
+    private var versions = emptyList<DeploymentVersion>()
     private var publication: Publication? = null
     private var selectedFile: File? = null
-    private var pendingVersion: Version? = null
+    private var pendingVersion: DeploymentVersion? = null
     private var busy = false
     private var loadingProjects = false
     private var ready = false
@@ -175,10 +178,10 @@ private class Dashboard {
             val history = api.history(id)
             val current = api.publication(id)
             if (request != generation || id != selectedId) return
-            if (current != null && history.none { it.id == current.deploymentId }) {
+            if (current != null && history.none { it.id == current.deployment.id }) {
                 throw ApiException(0, "INVALID_RESPONSE")
             }
-            versions = history.map { it.copy(isActive = it.id == current?.deploymentId) }
+            versions = history.map { it.copy(isActive = it.id == current?.deployment?.id) }
             publication = current
             ready = true
             renderDetail()
@@ -211,7 +214,7 @@ private class Dashboard {
             val open = element("open-site") as HTMLAnchorElement
             open.href = url
         }
-        text("active-version", current?.deploymentId?.take(8).orEmpty())
+        text("active-version", current?.deployment?.id?.take(8).orEmpty())
         text("version-count", versions.size.toString())
         visible("history-empty", versions.isEmpty())
         visible("history-table-wrap", versions.isNotEmpty())
@@ -226,7 +229,7 @@ private class Dashboard {
             row.appendChild(identity)
             row.appendChild(node("td", "date-cell", formatDate(version.createdAt)))
             row.appendChild(node("td", "numeric", version.fileCount.toString()))
-            row.appendChild(node("td", "numeric", formatBytes(version.totalBytes)))
+            row.appendChild(node("td", "numeric", formatBytes(version.totalBytes.toDouble())))
             val action = node("td", "row-action")
             if (!version.isActive) {
                 val activate = node("button", "button small", "Активировать") as HTMLButtonElement
@@ -328,7 +331,7 @@ private class Dashboard {
         text("upload-state", if (percent == 100) "Архив передан. Проверяем и публикуем…" else "Отправляем архив: $percent %")
     }
 
-    private fun confirmActivation(version: Version) {
+    private fun confirmActivation(version: DeploymentVersion) {
         if (busy || !ready) return
         pendingVersion = version
         text("activation-description", "Версия ${version.id.take(8)} от ${formatDate(version.createdAt)} заменит текущий сайт. Ссылка останется прежней; сохранённые версии не удалятся.")
@@ -336,7 +339,7 @@ private class Dashboard {
         button("cancel-activation").focus()
     }
 
-    private fun activate(version: Version) {
+    private fun activate(version: DeploymentVersion) {
         val id = selectedId ?: return
         if (busy || !ready) return
         setBusy(true)
