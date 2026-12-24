@@ -10,15 +10,34 @@
   <script src="/web.js" defer></script>
 </head>
 <body>
-  <a id="skip-content" class="skip-link" href="#workspace">К содержимому</a>
+  <a id="skip-content" class="skip-link" hidden href="#workspace">К содержимому</a>
   <header class="topbar">
     <a class="brand" href="/" aria-label="Все проекты">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z" stroke="currentColor" stroke-width="1.5"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
       <span>LandLord</span>
     </a>
-    <span class="environment">Локальная среда</span>
+    <div id="account-menu" class="account-menu" hidden><span id="account-name" class="muted"></span><button id="logout" class="button small" type="button">Выйти</button></div>
   </header>
-  <div class="app-layout">
+  <p id="account-error" class="message error account-error" role="alert" hidden></p>
+  <section id="auth-screen" class="auth-screen" aria-labelledby="auth-title">
+    <div class="auth-card">
+      <p class="eyebrow">LANDLORD</p>
+      <h1 id="auth-title">Войти в LandLord</h1>
+      <p class="muted">Ваши проекты, публикации и история версий — в одном аккаунте.</p>
+      <form id="auth-form" class="auth-form" method="post" action="/api/auth/login">
+        <label for="auth-username">Логин</label>
+        <input id="auth-username" name="username" type="text" autocomplete="username" minlength="3" maxlength="32" required aria-describedby="auth-hint">
+        <label for="auth-password">Пароль</label>
+        <input id="auth-password" name="password" type="password" autocomplete="current-password" maxlength="128" required aria-describedby="auth-hint">
+        <p id="auth-hint" class="muted">Логин — 3–32 символа: латиница, цифры, точка, дефис или подчёркивание. Новый пароль — 12–128 символов.</p>
+        <p id="auth-error" class="message error" role="alert" hidden></p>
+        <p id="auth-loading" class="muted" role="status" hidden>Подождите…</p>
+        <button id="auth-submit" class="button primary" type="submit">Войти</button>
+        <button id="auth-switch" class="button quiet" type="button">Нет аккаунта? Зарегистрироваться</button>
+      </form>
+    </div>
+  </section>
+  <div id="dashboard" class="app-layout" hidden>
     <aside class="sidebar" aria-label="Управление проектами">
       <div class="section-heading">
         <h2>Проекты <span id="project-count" class="count">0</span></h2>

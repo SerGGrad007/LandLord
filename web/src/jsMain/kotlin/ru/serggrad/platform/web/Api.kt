@@ -3,6 +3,7 @@ package ru.serggrad.platform.web
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.coroutines.suspendCoroutine
+import kotlinx.browser.window
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -10,15 +11,32 @@ import org.w3c.files.File
 import org.w3c.xhr.XMLHttpRequest
 import ru.serggrad.platform.api.ActivatePublicationRequest
 import ru.serggrad.platform.api.ApiError
+import ru.serggrad.platform.api.AuthResponse
 import ru.serggrad.platform.api.CreateProjectRequest
+import ru.serggrad.platform.api.CredentialsRequest
 import ru.serggrad.platform.api.DeploymentVersion
 import ru.serggrad.platform.api.Project
 import ru.serggrad.platform.api.Publication
+import ru.serggrad.platform.api.User
 
 class Api {
     private val json = Json {
         ignoreUnknownKeys = true
     }
+
+    suspend fun register(username: String, password: String): AuthResponse = decode(request(
+        "POST", "/api/auth/register", body = json.encodeToString(CredentialsRequest(username, password)),
+        contentType = "application/json",
+    ))
+
+    suspend fun login(username: String, password: String): AuthResponse = decode(request(
+        "POST", "/api/auth/login", body = json.encodeToString(CredentialsRequest(username, password)),
+        contentType = "application/json",
+    ))
+
+    suspend fun me(): User = decode(request("GET", "/api/auth/me"))
+
+    suspend fun logout() { request("POST", "/api/auth/logout") }
 
     suspend fun projects(): List<Project> = decode(request("GET", "/api/projects"))
 
@@ -67,6 +85,7 @@ class Api {
         xhr.open(method, path)
         xhr.timeout = 120_000
         xhr.setRequestHeader("Accept", "application/json")
+        AuthSession.token?.let { xhr.setRequestHeader("Authorization", "Bearer $it") }
         if (contentType != null) xhr.setRequestHeader("Content-Type", contentType)
         xhr.onload = {
             if (xhr.status.toInt() in 200..299) {
@@ -75,6 +94,10 @@ class Api {
                 val code = try {
                     json.decodeFromString<ApiError>(xhr.responseText).code
                 } catch (_: SerializationException) { "HTTP_ERROR" }
+                if (xhr.status.toInt() == 401 && code == "UNAUTHENTICATED") {
+                    AuthSession.clear()
+                    window.location.reload()
+                }
                 continuation.resumeWithException(ApiException(xhr.status.toInt(), code))
             }
         }

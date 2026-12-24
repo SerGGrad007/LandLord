@@ -1,16 +1,17 @@
 package ru.serggrad.platform.publishing
 
 import io.ktor.utils.io.ByteReadChannel
-import kotlinx.coroutines.runBlocking
-import org.junit.jupiter.api.Tag
-import org.junit.jupiter.api.io.TempDir
-import ru.serggrad.platform.database.DatabaseConfig
-import ru.serggrad.platform.project.PostgresProjectRepository
 import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.SQLException
 import java.util.UUID
 import kotlin.test.*
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.io.TempDir
+import ru.serggrad.platform.auth.PostgresAuthRepository
+import ru.serggrad.platform.database.DatabaseConfig
+import ru.serggrad.platform.project.PostgresProjectRepository
 
 @Tag("database")
 class PostgresPublishingTest {
@@ -29,7 +30,8 @@ class PostgresPublishingTest {
             val repository = PostgresDeploymentRepository(connect).also { it.initialize() }
             val storage = SiteStorage(root)
             val service = PublishingService(projects, repository, storage, "http://localhost:8081")
-            val project = projects.create("Persistent site")
+            val owner = checkNotNull(PostgresAuthRepository(connect).create("owner", "unused-in-repository-test"))
+            val project = projects.create("Persistent site", owner.id)
             val first = service.publish(project.id, ByteReadChannel(zipBytes("index.html" to "first")))
             val second = service.publish(project.id, ByteReadChannel(zipBytes("index.html" to "second")))
             assertNotEquals(first.deployment.id, second.deployment.id)
@@ -58,7 +60,7 @@ class PostgresPublishingTest {
             assertEquals(beforeRollback.map { it.createdAt }, afterRollback.map { it.createdAt })
             assertEquals(listOf(false, true), afterRollback.map { it.isActive })
 
-            val otherProject = projects.create("Other project")
+            val otherProject = projects.create("Other project", owner.id)
             assertEquals(emptyList(), reopened.history(otherProject.id))
             val other = service.publish(otherProject.id, ByteReadChannel(zipBytes("index.html" to "other")))
             assertNull(reopened.findById(project.id, other.deployment.id))

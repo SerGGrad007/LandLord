@@ -20,6 +20,10 @@ import io.ktor.server.routing.routing
 import java.nio.file.Path
 import kotlinx.coroutines.CancellationException
 import ru.serggrad.platform.api.ApiError
+import ru.serggrad.platform.auth.AuthException
+import ru.serggrad.platform.auth.AuthService
+import ru.serggrad.platform.auth.PostgresAuthRepository
+import ru.serggrad.platform.auth.authRoutes
 import ru.serggrad.platform.database.DatabaseConfig
 import ru.serggrad.platform.project.PostgresProjectRepository
 import ru.serggrad.platform.project.ProjectRepository
@@ -40,13 +44,14 @@ fun main() {
     }
     val projects = postgresRepository()
     val config = DatabaseConfig.fromEnvironment()
+    val auth = AuthService(PostgresAuthRepository(config::openConnection))
     val deployments = PostgresDeploymentRepository(config::openConnection).also { it.initialize() }
     val service = PublishingService(
         projects, deployments, SiteStorage(Path.of(System.getenv("DATA_DIR") ?: "data")),
         System.getenv("SITE_BASE_URL") ?: "http://localhost:$sitePort",
     )
     val sites = embeddedServer(Netty, host = host, port = sitePort) { siteModule(service) }
-    val api = embeddedServer(Netty, host = host, port = port) { module(projects, service) }
+    val api = embeddedServer(Netty, host = host, port = port) { module(projects, service, auth) }
     try {
         sites.start(wait = false)
         api.start(wait = true)
@@ -61,9 +66,14 @@ private fun postgresRepository(): ProjectRepository {
     return PostgresProjectRepository(config::openConnection).also { it.initialize() }
 }
 
-fun Application.module(repository: ProjectRepository = postgresRepository(), publishing: PublishingService? = null) {
+fun Application.module(repository: ProjectRepository, publishing: PublishingService? = null, auth: AuthService) {
     install(ContentNegotiation) { json() }
     install(StatusPages) {
+        exception<AuthException> { call, cause ->
+            if (cause.status == 401) call.response.headers.append("WWW-Authenticate", "Bearer")
+            if (cause.status == 429) call.response.headers.append("Retry-After", "60")
+            call.respond(HttpStatusCode.fromValue(cause.status), ApiError(cause.code, cause.message.orEmpty()))
+        }
         exception<PublishingException> { call, cause ->
             call.respond(HttpStatusCode.fromValue(cause.status), ApiError(cause.code, cause.message.orEmpty()))
         }
@@ -83,8 +93,9 @@ fun Application.module(repository: ProjectRepository = postgresRepository(), pub
         get("/health") {
             call.respondText("OK", ContentType.Text.Plain)
         }
-        projectRoutes(repository)
-        if (publishing != null) publishingRoutes(publishing)
+        authRoutes(auth)
+        projectRoutes(repository, auth)
+        if (publishing != null) publishingRoutes(publishing, repository, auth)
         staticResources("/", "web")
     }
 }

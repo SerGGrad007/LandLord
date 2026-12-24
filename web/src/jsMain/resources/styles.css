@@ -172,3 +172,17 @@ dialog p { margin-top: 16px; color: var(--muted); font-size: .875rem; line-heigh
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+.account-menu { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.account-menu span { overflow-wrap: anywhere; }
+.account-error { margin: 16px 32px; }
+.auth-screen { min-height: calc(100dvh - 68px); display: grid; place-items: center; padding: 32px 20px; }
+.auth-card { width: 100%; max-width: 460px; padding: 32px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.auth-card h1 { margin: 12px 0; }
+.auth-form { display: grid; gap: 12px; margin-top: 24px; }
+.auth-form input { width: 100%; min-width: 0; padding: 12px; color: var(--text); background: var(--background); border: 1px solid var(--line); border-radius: 6px; }
+@media (max-width: 480px) {
+  .auth-card { padding: 24px 18px; }
+  .account-menu { gap: 8px; }
+  .account-menu span { max-width: 120px; }
+}

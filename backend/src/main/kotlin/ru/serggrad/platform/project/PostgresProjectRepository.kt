@@ -12,21 +12,29 @@ class PostgresProjectRepository(
     private val connectionFactory: () -> Connection,
 ) : ProjectRepository {
     fun initialize() {
-        val sql = checkNotNull(javaClass.getResource("/db/001-create-projects.sql")) {
-            "Missing projects schema resource"
-        }.readText()
         connectionFactory().use { connection ->
-            connection.createStatement().use { it.executeUpdate(sql) }
+            connection.autoCommit = false
+            try {
+                for (resource in listOf("/db/001-create-projects.sql", "/db/003-create-auth.sql")) {
+                    val sql = checkNotNull(javaClass.getResource(resource)) { "Missing schema resource: $resource" }.readText()
+                    connection.createStatement().use { it.executeUpdate(sql) }
+                }
+                connection.commit()
+            } catch (error: Exception) {
+                connection.rollback()
+                throw error
+            }
         }
     }
 
-    override suspend fun create(name: String): Project = withContext(Dispatchers.IO) {
+    override suspend fun create(name: String, ownerId: String): Project = withContext(Dispatchers.IO) {
         connectionFactory().use { connection ->
             connection.prepareStatement(
-                "INSERT INTO projects (id, name) VALUES (?, ?) RETURNING id, name, created_at"
+                "INSERT INTO projects (id, name, owner_id) VALUES (?, ?, ?) RETURNING id, name, created_at, owner_id"
             ).use { statement ->
                 statement.setObject(1, UUID.randomUUID())
                 statement.setString(2, name)
+                statement.setObject(3, UUID.fromString(ownerId))
                 statement.executeQuery().use { result ->
                     check(result.next()) { "Insert returned no project" }
                     result.toProject()
@@ -35,11 +43,12 @@ class PostgresProjectRepository(
         }
     }
 
-    override suspend fun findAll(): List<Project> = withContext(Dispatchers.IO) {
+    override suspend fun findAll(ownerId: String): List<Project> = withContext(Dispatchers.IO) {
         connectionFactory().use { connection ->
             connection.prepareStatement(
-                "SELECT id, name, created_at FROM projects ORDER BY created_at DESC, id DESC"
+                "SELECT id, name, created_at, owner_id FROM projects WHERE owner_id = ? ORDER BY created_at DESC, id DESC"
             ).use { statement ->
+                statement.setObject(1, UUID.fromString(ownerId))
                 statement.executeQuery().use { result ->
                     buildList {
                         while (result.next()) add(result.toProject())
@@ -52,7 +61,7 @@ class PostgresProjectRepository(
     override suspend fun findById(id: String): Project? = withContext(Dispatchers.IO) {
         connectionFactory().use { connection ->
             connection.prepareStatement(
-                "SELECT id, name, created_at FROM projects WHERE id = ?"
+                "SELECT id, name, created_at, owner_id FROM projects WHERE id = ?"
             ).use { statement ->
                 statement.setObject(1, UUID.fromString(id))
                 statement.executeQuery().use { result ->
@@ -66,5 +75,6 @@ class PostgresProjectRepository(
         id = getObject("id", UUID::class.java).toString(),
         name = getString("name"),
         createdAt = getObject("created_at", OffsetDateTime::class.java).toInstant().toString(),
+        ownerId = getObject("owner_id", UUID::class.java)?.toString(),
     )
 }

@@ -3,6 +3,14 @@ package ru.serggrad.platform.web
 class ApiException(val status: Int, val code: String) : RuntimeException(code)
 
 fun errorMessage(error: Throwable): String = when ((error as? ApiException)?.code) {
+    "INVALID_USERNAME" -> "Логин: от 3 до 32 символов. Латинские буквы, цифры, точка, дефис или подчёркивание; первый символ — буква или цифра."
+    "INVALID_PASSWORD" -> "Пароль должен содержать от 12 до 128 символов."
+    "USERNAME_TAKEN" -> "Этот логин уже занят. Выберите другой или войдите."
+    "INVALID_CREDENTIALS" -> "Неверный логин или пароль."
+    "UNAUTHENTICATED" -> "Сессия завершилась. Войдите снова."
+    "AUTH_RATE_LIMITED" -> "Слишком много попыток. Подождите минуту и попробуйте снова."
+    "AUTH_BUSY" -> "Сервер обрабатывает другие входы. Повторите через несколько секунд."
+    "AUTH_BODY_TOO_LARGE" -> "Слишком большой запрос. Проверьте длину логина и пароля."
     "INVALID_NAME" -> "Введите название от 1 до 80 символов."
     "INVALID_ZIP" -> "Не удалось прочитать сайт. Проверьте ZIP: index.html должен быть в корне, пути файлов — относительными."
     "UPLOAD_LIMIT_EXCEEDED" -> "Архив слишком большой: до 10 МиБ в ZIP, до 50 МиБ после распаковки и не более 1000 записей."

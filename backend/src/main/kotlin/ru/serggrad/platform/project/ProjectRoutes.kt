@@ -10,14 +10,18 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import ru.serggrad.platform.api.ApiError
 import ru.serggrad.platform.api.CreateProjectRequest
+import ru.serggrad.platform.auth.AuthService
+import ru.serggrad.platform.auth.requireOwner
+import ru.serggrad.platform.auth.requireUser
 
 private val projectIdPattern = Regex(
     "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
 )
 
-fun Route.projectRoutes(repository: ProjectRepository) {
+fun Route.projectRoutes(repository: ProjectRepository, auth: AuthService) {
     route("/api/projects") {
         post {
+            val user = call.requireUser(auth)
             val request = call.receive<CreateProjectRequest>()
             val name = request.name.trim()
             if (name.length !in 1..80) {
@@ -27,25 +31,22 @@ fun Route.projectRoutes(repository: ProjectRepository) {
                 )
                 return@post
             }
-            val project = repository.create(name)
+            val project = repository.create(name, user.id)
             call.response.headers.append(HttpHeaders.Location, "/api/projects/${project.id}")
             call.respond(HttpStatusCode.Created, project)
         }
         get {
-            call.respond(repository.findAll())
+            val user = call.requireUser(auth)
+            call.respond(repository.findAll(user.id))
         }
         get("/{id}") {
+            val user = call.requireUser(auth)
             val id = call.parameters["id"].orEmpty()
             if (!projectIdPattern.matches(id)) {
                 call.respond(HttpStatusCode.BadRequest, ApiError("INVALID_ID", "Project ID must be a UUID"))
                 return@get
             }
-            val project = repository.findById(id.lowercase())
-            if (project == null) {
-                call.respond(HttpStatusCode.NotFound, ApiError("PROJECT_NOT_FOUND", "Project not found"))
-            } else {
-                call.respond(project)
-            }
+            call.respond(repository.requireOwner(id.lowercase(), user.id))
         }
     }
 }

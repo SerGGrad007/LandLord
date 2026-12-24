@@ -7,6 +7,7 @@ data class Project(
     val id: String,
     val name: String,
     val createdAt: String,
+    val ownerId: String? = null,
 )
 
 @Serializable

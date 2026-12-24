@@ -10,11 +10,14 @@ import java.util.UUID
 import kotlin.test.*
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.io.TempDir
+import ru.serggrad.platform.TEST_USER_ID
 import ru.serggrad.platform.api.Deployment
 import ru.serggrad.platform.api.Project
 import ru.serggrad.platform.api.Publication
 import ru.serggrad.platform.module
 import ru.serggrad.platform.project.ProjectRepository
+import ru.serggrad.platform.signedInClient
+import ru.serggrad.platform.testAuth
 
 class PublishingRoutesTest {
     @TempDir lateinit var root: Path
@@ -23,9 +26,10 @@ class PublishingRoutesTest {
     fun `upload serves HTML and assets and failed replacement keeps old publication`() {
         val fixture = Fixture(root)
         testApplication {
-            application { module(fixture.projects, fixture.service) }
-            assertEquals(HttpStatusCode.NotFound, client.get("/api/projects/${fixture.id}/publication").status)
-            val upload = client.post("/api/projects/${fixture.id}/deployments") {
+            val signedIn = signedInClient()
+            application { module(fixture.projects, fixture.service, testAuth()) }
+            assertEquals(HttpStatusCode.NotFound, signedIn.get("/api/projects/${fixture.id}/publication").status)
+            val upload = signedIn.post("/api/projects/${fixture.id}/deployments") {
                 contentType(ContentType("application", "zip"))
                 setBody(zipBytes("index.html" to "<h1>Version one</h1>", "assets/style.css" to "body{color:red}"))
             }
@@ -33,13 +37,13 @@ class PublishingRoutesTest {
             val publication = Json.decodeFromString<Publication>(upload.bodyAsText())
             assertEquals("http://localhost:8081/sites/${fixture.id}/", publication.url)
             assertEquals(2, publication.deployment.fileCount)
-            val failed = client.post("/api/projects/${fixture.id}/deployments") {
+            val failed = signedIn.post("/api/projects/${fixture.id}/deployments") {
                 contentType(ContentType("application", "zip"))
                 setBody(zipBytes("index.html" to "bad", "../escape" to "bad"))
             }
             assertEquals(HttpStatusCode.BadRequest, failed.status)
-            assertEquals(publication, Json.decodeFromString<Publication>(client.get("/api/projects/${fixture.id}/publication").bodyAsText()))
-            assertEquals(HttpStatusCode.NotFound, client.get("/sites/${fixture.id}/").status)
+            assertEquals(publication, Json.decodeFromString<Publication>(signedIn.get("/api/projects/${fixture.id}/publication").bodyAsText()))
+            assertEquals(HttpStatusCode.NotFound, signedIn.get("/sites/${fixture.id}/").status)
         }
         testApplication {
             application { siteModule(fixture.service) }
@@ -58,11 +62,12 @@ class PublishingRoutesTest {
 
     @Test
     fun `new upload switches active site and request validation rejects bad inputs`() = testApplication {
+        val signedIn = signedInClient()
         val fixture = Fixture(root)
-        application { module(fixture.projects, fixture.service) }
+        application { module(fixture.projects, fixture.service, testAuth()) }
         val ids = mutableListOf<String>()
         repeat(2) { version ->
-            val response = client.post("/api/projects/${fixture.id}/deployments") {
+            val response = signedIn.post("/api/projects/${fixture.id}/deployments") {
                 contentType(ContentType("application", "zip"))
                 setBody(zipBytes("index.html" to "version$version"))
             }
@@ -73,22 +78,23 @@ class PublishingRoutesTest {
         assertEquals(ids[1], fixture.deployments.active(fixture.id)?.id)
         assertEquals("version1", java.nio.file.Files.readString(fixture.service.storage.file(ids[1], "")!!))
         assertEquals("version0", java.nio.file.Files.readString(fixture.service.storage.file(ids[0], "")!!))
-        assertEquals(HttpStatusCode.UnsupportedMediaType, client.post("/api/projects/${fixture.id}/deployments") {
+        assertEquals(HttpStatusCode.UnsupportedMediaType, signedIn.post("/api/projects/${fixture.id}/deployments") {
             contentType(ContentType.Text.Plain); setBody("not ZIP")
         }.status)
-        assertEquals(HttpStatusCode.NotFound, client.post("/api/projects/${UUID.randomUUID()}/deployments") {
+        assertEquals(HttpStatusCode.NotFound, signedIn.post("/api/projects/${UUID.randomUUID()}/deployments") {
             contentType(ContentType("application", "zip")); setBody(zipBytes("index.html" to "hi"))
         }.status)
-        assertEquals(HttpStatusCode.BadRequest, client.post("/api/projects/invalid/deployments") {
+        assertEquals(HttpStatusCode.BadRequest, signedIn.post("/api/projects/invalid/deployments") {
             contentType(ContentType("application", "zip")); setBody(byteArrayOf())
         }.status)
     }
 
     @Test
     fun `HTTP upload enforces actual body size`() = testApplication {
+        val signedIn = signedInClient()
         val fixture = Fixture(root, UploadLimits(archiveBytes = 64))
-        application { module(fixture.projects, fixture.service) }
-        val response = client.post("/api/projects/${fixture.id}/deployments") {
+        application { module(fixture.projects, fixture.service, testAuth()) }
+        val response = signedIn.post("/api/projects/${fixture.id}/deployments") {
             contentType(ContentType("application", "zip"))
             setBody(zipBytes("index.html" to "hello"))
         }
@@ -99,10 +105,10 @@ class PublishingRoutesTest {
 
 internal class Fixture(root: Path, limits: UploadLimits = UploadLimits()) {
     val id = UUID.randomUUID().toString()
-    val project = Project(id, "Demo", Instant.now().toString())
+    val project = Project(id, "Demo", Instant.now().toString(), TEST_USER_ID)
     val projects = object : ProjectRepository {
-        override suspend fun create(name: String): Project = error("Not needed by this test")
-        override suspend fun findAll() = listOf(project)
+        override suspend fun create(name: String, ownerId: String): Project = error("Not needed by this test")
+        override suspend fun findAll(ownerId: String) = listOf(project).filter { it.ownerId == ownerId }
         override suspend fun findById(id: String) = project.takeIf { it.id == id }
     }
     val deployments = object : DeploymentRepository {

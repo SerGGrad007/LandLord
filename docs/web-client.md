@@ -38,12 +38,13 @@ After changing web sources, stop and restart `:backend:run` to rebuild assets.
 
 The management application and API share port 8080. Published, user-uploaded
 sites remain on port 8081 with their existing browser restrictions. The UI never
-embeds uploaded HTML into the management document. The application still has no
-authentication and is a local prototype; keep the existing localhost binding.
+embeds uploaded HTML into the management document. The panel requires sign-in; project management is restricted to the owner.
+Published sites remain accessible without sign-in. This is still a local prototype;
+keep the existing localhost binding. See [authentication](authentication.md).
 
 ## Manual acceptance check
 
-1. Open the panel with an empty database or create a uniquely named test project.
+1. Register an account or sign in, then create a uniquely named test project.
 2. Verify that empty states explain how to create a project and upload a ZIP.
 3. Package the example site from a second PowerShell window:
 
@@ -72,7 +73,9 @@ authentication and is a local prototype; keep the existing localhost binding.
 
 ## Implementation
 
-- `Api.kt`: XMLHttpRequest wrapped in suspending functions, JSON conversion and
+- `AuthScreen.kt`: registration, sign-in and sign-out controls.
+- `AuthSession.kt`: current session token in memory and tab sessionStorage.
+- `Api.kt`: Bearer authentication, XMLHttpRequest wrapped in suspending functions, JSON conversion and
   upload progress. Requests time out after two minutes; mutations are never retried automatically.
 - `shared/src/commonMain`: request and response models shared by JVM and JS.
 - `ApiErrors.kt`: client exceptions and Russian messages for API errors.
@@ -97,3 +100,5 @@ validate and publish it; the text explicitly distinguishes these phases.
 `WebRoutesTest` checks the HTML/CSS and API coexistence and that unknown routes or
 private resources are not served as the page. It does not replace the browser
 acceptance check or real PostgreSQL tests.
+
+Account isolation and session revocation scenarios are described in [authentication](authentication.md).

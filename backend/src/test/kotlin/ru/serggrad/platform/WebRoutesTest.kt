@@ -15,14 +15,15 @@ import ru.serggrad.platform.project.ProjectRepository
 
 class WebRoutesTest {
     private val projects = object : ProjectRepository {
-        override suspend fun create(name: String): Project = error("Not used")
-        override suspend fun findAll(): List<Project> = emptyList()
+        override suspend fun create(name: String, ownerId: String): Project = error("Not used")
+        override suspend fun findAll(ownerId: String): List<Project> = emptyList()
         override suspend fun findById(id: String): Project? = null
     }
 
     @Test
     fun `management page and stylesheet are served alongside the API`() = testApplication {
-        application { module(projects) }
+        val signedIn = signedInClient()
+        application { module(projects, auth = testAuth()) }
         val page = client.get("/")
         assertEquals(HttpStatusCode.OK, page.status)
         assertEquals(ContentType.Text.Html, page.contentType()?.withoutParameters())
@@ -31,14 +32,14 @@ class WebRoutesTest {
         val css = client.get("/styles.css")
         assertEquals(HttpStatusCode.OK, css.status)
         assertTrue(css.bodyAsText().contains(".app-layout"))
-        assertEquals("[]", client.get("/api/projects").bodyAsText())
+        assertEquals("[]", signedIn.get("/api/projects").bodyAsText())
         assertEquals("OK", client.get("/health").bodyAsText())
     }
 
     @Test
     @Tag("web-distribution")
     fun `compiled browser bundle is packaged with the backend`() = testApplication {
-        application { module(projects) }
+        application { module(projects, auth = testAuth()) }
         val script = client.get("/web.js")
         assertEquals(HttpStatusCode.OK, script.status)
         assertTrue(script.contentType()?.contentSubtype?.contains("javascript") == true)
@@ -47,7 +48,7 @@ class WebRoutesTest {
 
     @Test
     fun `unknown routes and private resources do not fall back to the management page`() = testApplication {
-        application { module(projects) }
+        application { module(projects, auth = testAuth()) }
         for (path in listOf("/missing.js", "/api/unknown", "/db/001-create-projects.sql", "/PRODUCT.md", "/data")) {
             assertEquals(HttpStatusCode.NotFound, client.get(path).status, path)
         }

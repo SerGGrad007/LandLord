@@ -14,11 +14,11 @@ import ru.serggrad.platform.api.Project
 import ru.serggrad.platform.api.Publication
 
 fun main() {
-    Dashboard().start()
+    val api = Api()
+    AuthScreen(api) { Dashboard(api).start() }.start()
 }
 
-private class Dashboard {
-    private val api = Api()
+private class Dashboard(private val api: Api) {
     private var projects = emptyList<Project>()
     private var selectedId: String? = window.location.hash.removePrefix("#").takeIf {
         Regex("[0-9a-fA-F-]{36}").matches(it)
