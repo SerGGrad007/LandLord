@@ -4,9 +4,9 @@ services:
     environment:
       POSTGRES_DB: platform
       POSTGRES_USER: ${DATABASE_USER:-platform}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in PowerShell first}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env or PowerShell}
     ports:
-      - "127.0.0.1:15432:5432"
+      - "127.0.0.1:${DATABASE_HOST_PORT:-15432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:

@@ -9,7 +9,10 @@ It shares serializable API contracts with the backend through the `shared` modul
 Run these commands from the repository root with JDK 21 and Docker Desktop:
 
 ```powershell
+$env:DATABASE_USER = "platform"
 $env:DATABASE_PASSWORD = "local-platform-dev"
+$env:DATABASE_HOST_PORT = "15432"
+$env:DATABASE_URL = "jdbc:postgresql://127.0.0.1:15432/platform"
 docker compose up -d --wait db
 .\gradlew.bat :backend:build
 .\gradlew.bat :backend:databaseTest
@@ -17,6 +20,8 @@ docker compose up -d --wait db
 ```
 
 Use the database password you originally configured, if it differs from the example.
+Keep DATABASE_HOST_PORT and the port in DATABASE_URL aligned. See
+[configuration](configuration.md) for all environment variables and `.env` behavior.
 Open http://localhost:8080/ in a current Chrome, Edge or Firefox browser.
 `/health` remains a separate server liveness endpoint.
 

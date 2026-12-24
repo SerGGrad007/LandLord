@@ -42,7 +42,7 @@ flowchart TD
         API["Панель и HTTP API · порт 8080"]
         Sites["Раздача сайтов · порт 8081"]
     end
-    DB["PostgreSQL в Docker · порт 5432"]
+    DB["PostgreSQL в Docker · localhost:15432"]
     Files["Файлы сайтов: data/deployments"]
     Panel --> API
     Visitor --> Sites
@@ -71,10 +71,19 @@ Node.js и Yarn для сборки веб-клиента скачиваются
 git clone https://github.com/SerGGrad007/LandLord.git
 cd LandLord
 
+Copy-Item .env.example .env
+
+$env:DATABASE_USER = "platform"
 $env:DATABASE_PASSWORD = "local-platform-dev"
+$env:DATABASE_HOST_PORT = "15432"
+$env:DATABASE_URL = "jdbc:postgresql://127.0.0.1:15432/platform"
 docker compose up -d --wait db
 .\gradlew.bat :backend:run
 ```
+
+Копирование `.env.example` нужно только при первой настройке; существующий `.env`
+сохраните. Docker Compose читает `.env`, а backend через Gradle — переменные
+PowerShell. При изменении настроек задавайте одинаковые значения обоим.
 
 Пароль выше — пример для локальной разработки. При повторном запуске используйте
 тот же пароль: изменение переменной не меняет пароль уже созданной БД.
@@ -105,8 +114,9 @@ docker compose up -d --wait db
 `shared:jvmTest` и `shared:jsNodeTest` проверяют контракт API на JVM и JavaScript.
 `build` собирает клиент и backend и запускает обычные тесты.
 `databaseTest` отдельно проверяет работу с PostgreSQL; нужны запущенная БД
-и переменная `DATABASE_PASSWORD`. Эти команды не заменяют проверку интерфейса в браузере.
+и переменные подключения из раздела «Запуск», включая `DATABASE_URL`. Эти команды не заменяют проверку интерфейса в браузере.
 
 ## Дополнительные инструкции
 
+- [Переменные окружения и настройка портов](docs/configuration.md).
 - [Веб-интерфейс, сборка и сценарий ручной проверки](docs/web-client.md).
