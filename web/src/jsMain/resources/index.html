@@ -79,7 +79,11 @@
             <p id="project-created" class="muted"></p>
             <p id="project-identity" class="mono identity"></p>
           </div>
+          <div class="project-actions">
+            <button id="rename-project" class="button" type="button">Переименовать</button>
+            <button id="delete-project" class="button danger" type="button">Удалить проект</button>
           <button id="refresh-detail" class="button" type="button">Обновить данные</button>
+          </div>
         </div>
         <div id="detail-loading" class="loading-block" role="status" hidden><span>Загружаем публикацию и версии…</span><div class="skeleton"></div><div class="skeleton short"></div></div>
         <p id="detail-error" class="message error" role="alert" hidden></p>
@@ -128,6 +132,19 @@
   </div>
   <dialog id="activation-dialog" aria-labelledby="activation-title" aria-describedby="activation-description">
     <form id="activation-form"><h2 id="activation-title">Активировать эту версию?</h2><p id="activation-description"></p><div class="dialog-actions"><button id="cancel-activation" class="button" type="button">Отмена</button><button class="button primary" type="submit">Активировать</button></div></form>
+  </dialog>
+  <dialog id="management-dialog" aria-labelledby="management-title" aria-describedby="management-description">
+    <form id="management-form">
+      <h2 id="management-title"></h2>
+      <p id="management-description"></p>
+      <label id="managed-name-label" for="managed-name">Название проекта
+        <input id="managed-name" type="text" minlength="1" maxlength="80" required autocomplete="off">
+      </label>
+      <div class="dialog-actions">
+        <button id="cancel-management" class="button" type="button">Отмена</button>
+        <button id="confirm-management" class="button primary" type="submit"></button>
+      </div>
+    </form>
   </dialog>
 </body>
 </html>

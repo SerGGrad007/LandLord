@@ -19,6 +19,7 @@ fun main() {
 }
 
 private class Dashboard(private val api: Api) {
+    private val management = ManagementDialog()
     private var projects = emptyList<Project>()
     private var selectedId: String? = window.location.hash.removePrefix("#").takeIf {
         Regex("[0-9a-fA-F-]{36}").matches(it)
@@ -41,6 +42,16 @@ private class Dashboard(private val api: Api) {
         input("project-search").addEventListener("input", { renderProjects() })
         button("refresh-projects").onclick = { refreshProjects() }
         button("refresh-detail").onclick = { selectedId?.let { select(it, false) } }
+        button("rename-project").onclick = {
+            projects.find { it.id == selectedId }?.let { project ->
+                management.rename(project) { name -> rename(project.id, name) }
+            }
+        }
+        button("delete-project").onclick = {
+            projects.find { it.id == selectedId }?.let { project ->
+                management.deleteProject(project) { deleteProject(project.id) }
+            }
+        }
         button("choose-file").onclick = { input("zip-file").click() }
         input("zip-file").addEventListener("change", { chooseFile(input("zip-file").files?.item(0)) })
         button("clear-file").onclick = { chooseFile(null) }
@@ -251,6 +262,12 @@ private class Dashboard(private val api: Api) {
                 activate.setAttribute("aria-label", "Активировать версию ${version.id.take(8)}")
                 activate.onclick = { confirmActivation(version) }
                 action.appendChild(activate)
+                val delete = node("button", "button small danger", "Удалить") as HTMLButtonElement
+                delete.type = "button"
+                delete.disabled = busy
+                delete.setAttribute("aria-label", "Удалить версию ${version.id.take(8)}")
+                delete.onclick = { management.deleteVersion(version) { deleteVersion(version) } }
+                action.appendChild(delete)
             } else {
                 action.appendChild(node("span", "muted", "На сайте"))
             }
@@ -377,6 +394,52 @@ private class Dashboard(private val api: Api) {
         }
     }
 
+    private fun rename(id: String, name: String) = change(id) {
+        val renamed = api.rename(id, name)
+        projects = projects.map { if (it.id == id) renamed else it }
+        text("project-title", renamed.name)
+        notice("Проект переименован. Адрес сайта не изменился.")
+    }
+
+    private fun deleteProject(id: String) = change(id, complete = { refreshProjects() }) {
+        api.deleteProject(id)
+        projects = projects.filterNot { it.id == id }
+        selectedId = null
+        generation++
+        ready = false
+        versions = emptyList()
+        publication = null
+        selectedFile = null
+        input("zip-file").value = ""
+        visible("project-detail", false)
+        visible("welcome", true)
+        window.history.replaceState(null, "", window.location.pathname)
+        notice("Проект и его версии удалены.")
+    }
+
+    private fun deleteVersion(version: DeploymentVersion) = change(version.projectId) {
+        api.deleteVersion(version.projectId, version.id)
+        notice("Версия ${version.id.take(8)} удалена.")
+        loadDetail(version.projectId)
+    }
+
+    private fun change(id: String, complete: () -> Unit = {}, action: suspend () -> Unit) {
+        if (busy || !ready || selectedId != id) return
+        setBusy(true)
+        run {
+            var succeeded = false
+            try {
+                action()
+                succeeded = true
+            } catch (error: Throwable) {
+                notice(errorMessage(error), true)
+            } finally {
+                setBusy(false)
+            }
+            if (succeeded) complete()
+        }
+    }
+
     private fun safeUrl(raw: String): String? {
         val anchor = document.createElement("a") as HTMLAnchorElement
         anchor.href = raw
@@ -408,6 +471,8 @@ private class Dashboard(private val api: Api) {
         button("create-project").disabled = busy || loadingProjects
         input("project-name").disabled = busy
         button("refresh-detail").disabled = busy
+        button("rename-project").disabled = busy || !ready
+        button("delete-project").disabled = busy || !ready
         button("choose-file").disabled = busy || !ready
         button("clear-file").disabled = busy || !ready
         input("zip-file").disabled = busy || !ready

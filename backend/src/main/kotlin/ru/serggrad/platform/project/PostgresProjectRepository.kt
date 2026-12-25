@@ -71,6 +71,19 @@ class PostgresProjectRepository(
         }
     }
 
+    override suspend fun rename(id: String, ownerId: String, name: String): Project? = withContext(Dispatchers.IO) {
+        connectionFactory().use { connection ->
+            connection.prepareStatement(
+                "UPDATE projects SET name = ? WHERE id = ? AND owner_id = ? RETURNING id, name, created_at, owner_id",
+            ).use { statement ->
+                statement.setString(1, name)
+                statement.setObject(2, UUID.fromString(id))
+                statement.setObject(3, UUID.fromString(ownerId))
+                statement.executeQuery().use { result -> if (result.next()) result.toProject() else null }
+            }
+        }
+    }
+
     private fun ResultSet.toProject() = Project(
         id = getObject("id", UUID::class.java).toString(),
         name = getString("name"),

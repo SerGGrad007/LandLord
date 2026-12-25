@@ -174,9 +174,39 @@ class SiteStorage(directory: Path, val limits: UploadLimits = UploadLimits()) {
         }
     }
 
-    private fun removeStagingDirectory(directory: Path) {
+    fun deploymentIds(): Set<String> {
+        checkManagedParent(deployments)
+        return Files.list(deployments).use { paths ->
+            paths.map { it.fileName.toString() }.filter { canonicalUuid(it) == it }.toList().toSet()
+        }
+    }
+
+    fun removeDeployment(id: String) {
+        require(canonicalUuid(id) == id) { "Deployment ID must be a canonical UUID" }
+        removeTree(deployments, deployments.resolve(id))
+    }
+
+    fun clearStaging() {
+        checkManagedParent(staging)
+        val abandoned = Files.list(staging).use { paths ->
+            paths.filter { it.fileName.toString().startsWith("upload-") }.toList()
+        }
+        abandoned.forEach(::removeStagingDirectory)
+    }
+
+    private fun checkManagedParent(parent: Path) {
+        check(Files.isDirectory(parent, NOFOLLOW_LINKS) && parent.toRealPath() == parent) {
+            "Storage directory was replaced or redirected"
+        }
+    }
+
+    private fun removeStagingDirectory(directory: Path) = removeTree(staging, directory)
+
+    private fun removeTree(parent: Path, directory: Path) {
+        checkManagedParent(parent)
         val checked = directory.toAbsolutePath().normalize()
-        check(checked.startsWith(staging) && checked != staging)
+        check(checked.parent == parent && checked != root)
+        if (!Files.exists(checked, NOFOLLOW_LINKS)) return
         Files.walk(checked).use { paths ->
             paths.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
         }

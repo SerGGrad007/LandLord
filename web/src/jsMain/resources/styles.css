@@ -186,3 +186,10 @@ dialog p { margin-top: 16px; color: var(--muted); font-size: .875rem; line-heigh
   .account-menu { gap: 8px; }
   .account-menu span { max-width: 120px; }
 }
+
+.project-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.button.danger { color: #ffb4b4; border-color: #9c4a56; background: #351e29; }
+.button.danger:hover:not(:disabled) { background: #512835; border-color: #d47785; }
+.row-action .button + .button { margin-left: 8px; }
+#managed-name-label { display: block; margin-top: 20px; }
+#managed-name { display: block; width: 100%; margin-top: 8px; }

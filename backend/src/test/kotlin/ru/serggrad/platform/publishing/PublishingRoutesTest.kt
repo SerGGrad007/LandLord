@@ -11,7 +11,6 @@ import ru.serggrad.platform.api.Deployment
 import ru.serggrad.platform.api.Project
 import ru.serggrad.platform.api.Publication
 import ru.serggrad.platform.module
-import ru.serggrad.platform.project.ProjectRepository
 import ru.serggrad.platform.signedInClient
 import ru.serggrad.platform.testAuth
 import java.nio.file.Path
@@ -118,11 +117,7 @@ class PublishingRoutesTest {
 internal class Fixture(root: Path, limits: UploadLimits = UploadLimits()) {
     val id = UUID.randomUUID().toString()
     val project = Project(id, "Demo", Instant.now().toString(), TEST_USER_ID)
-    val projects = object : ProjectRepository {
-        override suspend fun create(name: String, ownerId: String): Project = error("Not needed by this test")
-        override suspend fun findAll(ownerId: String) = listOf(project).filter { it.ownerId == ownerId }
-        override suspend fun findById(id: String) = project.takeIf { it.id == id }
-    }
+    val projects = ru.serggrad.platform.MemoryProjectRepository().apply { seed(project) }
     val deployments = CachedDeploymentRepository(object : DeploymentRepository {
         private val active = mutableMapOf<String, Deployment>()
         private val versions = mutableMapOf<String, Deployment>()
@@ -140,6 +135,18 @@ internal class Fixture(root: Path, limits: UploadLimits = UploadLimits()) {
             val selected = findById(projectId, deploymentId) ?: return null
             active[projectId] = selected
             return selected
+        }
+        override suspend fun storedIds() = versions.keys.toSet()
+        override suspend fun deleteVersion(projectId: String, deploymentId: String): Boolean {
+            if (active[projectId]?.id == deploymentId) throw PublishingException(409, "ACTIVE_DEPLOYMENT", "Active version")
+            if (findById(projectId, deploymentId) == null) return false
+            return versions.remove(deploymentId) != null
+        }
+        override suspend fun deleteProject(projectId: String): Boolean {
+            if (!projects.remove(projectId)) return false
+            active.remove(projectId)
+            versions.entries.removeIf { it.value.projectId == projectId }
+            return true
         }
     })
     val service = PublishingService(projects, deployments, SiteStorage(root, limits), "http://localhost:8081")

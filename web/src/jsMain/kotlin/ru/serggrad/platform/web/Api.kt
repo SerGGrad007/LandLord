@@ -14,6 +14,7 @@ import ru.serggrad.platform.api.CredentialsRequest
 import ru.serggrad.platform.api.DeploymentVersion
 import ru.serggrad.platform.api.Project
 import ru.serggrad.platform.api.Publication
+import ru.serggrad.platform.api.RenameProjectRequest
 import ru.serggrad.platform.api.User
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -58,6 +59,23 @@ class Api {
             contentType = "application/json",
         ),
     )
+
+    suspend fun rename(projectId: String, name: String): Project = decode(
+        request(
+            "PATCH",
+            "/api/projects/$projectId",
+            body = json.encodeToString(RenameProjectRequest(name)),
+            contentType = "application/json",
+        ),
+    )
+
+    suspend fun deleteProject(projectId: String) {
+        request("DELETE", "/api/projects/$projectId")
+    }
+
+    suspend fun deleteVersion(projectId: String, deploymentId: String) {
+        request("DELETE", "/api/projects/$projectId/deployments/$deploymentId")
+    }
 
     suspend fun history(projectId: String): List<DeploymentVersion> = decode(request("GET", "/api/projects/$projectId/deployments"))
 

@@ -153,6 +153,19 @@ class CachedDeploymentRepositoryTest {
         var beforeRead: (suspend () -> Unit)? = null
         var afterWrite: (() -> Unit)? = null
 
+        override suspend fun storedIds() = versions.keys.toSet()
+
+        override suspend fun deleteVersion(projectId: String, deploymentId: String): Boolean {
+            if (publications[projectId]?.id == deploymentId) throw PublishingException(409, "ACTIVE_DEPLOYMENT", "Active version")
+            if (findById(projectId, deploymentId) == null) return false
+            return versions.remove(deploymentId) != null
+        }
+
+        override suspend fun deleteProject(projectId: String): Boolean {
+            publications.remove(projectId)
+            return versions.entries.removeIf { it.value.projectId == projectId }
+        }
+
         override suspend fun publish(deployment: Deployment) {
             versions[deployment.id] = deployment
             publications[deployment.projectId] = deployment

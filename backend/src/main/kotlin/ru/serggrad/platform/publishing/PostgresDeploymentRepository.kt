@@ -125,6 +125,72 @@ class PostgresDeploymentRepository(
         }
     }
 
+    override suspend fun deleteVersion(projectId: String, deploymentId: String): Boolean = transaction { connection ->
+        if (!lockProject(connection, projectId)) return@transaction false
+        connection.prepareStatement("SELECT deployment_id FROM project_publications WHERE project_id = ?").use { statement ->
+            statement.setObject(1, UUID.fromString(projectId))
+            statement.executeQuery().use { rows ->
+                if (rows.next() && rows.getObject(1, UUID::class.java).toString() == deploymentId) {
+                    throw PublishingException(409, "ACTIVE_DEPLOYMENT", "Activate another version before deleting this one")
+                }
+            }
+        }
+        connection.prepareStatement("DELETE FROM deployments WHERE project_id = ? AND id = ?").use { statement ->
+            statement.setObject(1, UUID.fromString(projectId))
+            statement.setObject(2, UUID.fromString(deploymentId))
+            statement.executeUpdate() == 1
+        }
+    }
+
+    override suspend fun deleteProject(projectId: String): Boolean = transaction { connection ->
+        if (!lockProject(connection, projectId)) return@transaction false
+        for (sql in listOf(
+            "DELETE FROM project_publications WHERE project_id = ?",
+            "DELETE FROM deployments WHERE project_id = ?",
+            "DELETE FROM projects WHERE id = ?",
+        )) {
+            connection.prepareStatement(sql).use { statement ->
+                statement.setObject(1, UUID.fromString(projectId))
+                statement.executeUpdate()
+            }
+        }
+        true
+    }
+
+    override suspend fun storedIds(): Set<String> = transaction { connection ->
+        connection.createStatement().use { statement ->
+            statement.execute("LOCK TABLE deployments IN SHARE MODE")
+            statement.executeQuery("SELECT id FROM deployments").use { rows ->
+                buildSet {
+                    while (rows.next()) add(rows.getObject(1, UUID::class.java).toString())
+                }
+            }
+        }
+    }
+
+    private fun lockProject(connection: Connection, projectId: String): Boolean = connection.prepareStatement("SELECT id FROM projects WHERE id = ? FOR UPDATE").use { statement ->
+        statement.setObject(1, UUID.fromString(projectId))
+        statement.executeQuery().use { it.next() }
+    }
+
+    private suspend fun <T> transaction(action: (Connection) -> T): T = withContext(Dispatchers.IO) {
+        connectionFactory().use { connection ->
+            connection.autoCommit = false
+            try {
+                val result = action(connection)
+                connection.commit()
+                result
+            } catch (failure: Exception) {
+                try {
+                    connection.rollback()
+                } catch (rollbackFailure: Exception) {
+                    failure.addSuppressed(rollbackFailure)
+                }
+                throw failure
+            }
+        }
+    }
+
     private fun find(connection: Connection, projectId: String, deploymentId: String): Deployment? = connection.prepareStatement("SELECT * FROM deployments WHERE project_id = ? AND id = ?").use {
         it.setObject(1, UUID.fromString(projectId))
         it.setObject(2, UUID.fromString(deploymentId))

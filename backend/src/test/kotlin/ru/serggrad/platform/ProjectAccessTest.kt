@@ -58,6 +58,9 @@ class ProjectAccessTest {
             val before = Files.walk(root).use { it.count() }
             val operations = listOf(
                 HttpMethod.Get to path,
+                HttpMethod.Patch to path,
+                HttpMethod.Delete to path,
+                HttpMethod.Delete to "$path/deployments/${publication!!.deployment.id}",
                 HttpMethod.Get to "$path/deployments",
                 HttpMethod.Get to "$path/publication",
                 HttpMethod.Post to "$path/deployments",
@@ -67,6 +70,10 @@ class ProjectAccessTest {
                 val denied = client.request(url) {
                     this.method = method
                     bearerAuth(bob.token)
+                    if (method == HttpMethod.Patch) {
+                        contentType(ContentType.Application.Json)
+                        setBody(Json.encodeToString(RenameProjectRequest("Unauthorized rename")))
+                    }
                     if (method == HttpMethod.Post) {
                         contentType(ContentType("application", "zip"))
                         setBody(zipBytes("index.html" to "unauthorized replacement"))

@@ -71,5 +71,16 @@ internal class MemoryProjectRepository : ProjectRepository {
 
     override suspend fun findAll(ownerId: String): List<Project> = projects.values.filter { it.ownerId == ownerId }.reversed()
 
+    fun seed(project: Project) {
+        projects[project.id] = project
+    }
+
+    fun remove(id: String): Boolean = projects.remove(id) != null
+
+    override suspend fun rename(id: String, ownerId: String, name: String): Project? {
+        val current = projects[id]?.takeIf { it.ownerId == ownerId } ?: return null
+        return current.copy(name = name).also { projects[id] = it }
+    }
+
     override suspend fun findById(id: String): Project? = projects[id]
 }

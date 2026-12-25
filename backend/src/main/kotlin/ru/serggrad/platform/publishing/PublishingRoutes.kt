@@ -7,6 +7,7 @@ import io.ktor.server.request.receive
 import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
+import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
@@ -17,6 +18,24 @@ import ru.serggrad.platform.auth.requireUser
 import ru.serggrad.platform.project.ProjectRepository
 
 fun Route.publishingRoutes(service: PublishingService, projects: ProjectRepository, auth: AuthService) {
+    delete("/api/projects/{id}") {
+        val user = call.requireUser(auth)
+        val id = canonicalUuid(call.parameters["id"].orEmpty())
+            ?: throw PublishingException(400, "INVALID_ID", "Project ID must be a UUID")
+        projects.requireOwner(id, user.id)
+        service.deleteProject(id)
+        call.respond(HttpStatusCode.NoContent)
+    }
+    delete("/api/projects/{id}/deployments/{deploymentId}") {
+        val user = call.requireUser(auth)
+        val id = canonicalUuid(call.parameters["id"].orEmpty())
+            ?: throw PublishingException(400, "INVALID_ID", "Project ID must be a UUID")
+        projects.requireOwner(id, user.id)
+        val deploymentId = canonicalUuid(call.parameters["deploymentId"].orEmpty())
+            ?: throw PublishingException(400, "INVALID_DEPLOYMENT_ID", "Deployment ID must be a UUID")
+        service.deleteVersion(id, deploymentId)
+        call.respond(HttpStatusCode.NoContent)
+    }
     get("/api/projects/{id}/deployments") {
         val user = call.requireUser(auth)
         val id = canonicalUuid(call.parameters["id"].orEmpty())

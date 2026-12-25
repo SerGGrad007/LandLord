@@ -11,4 +11,7 @@ interface DeploymentRepository {
     suspend fun history(projectId: String): List<DeploymentVersion>
     suspend fun findById(projectId: String, deploymentId: String): Deployment?
     suspend fun activate(projectId: String, deploymentId: String): Deployment?
+    suspend fun deleteVersion(projectId: String, deploymentId: String): Boolean
+    suspend fun deleteProject(projectId: String): Boolean
+    suspend fun storedIds(): Set<String>
 }

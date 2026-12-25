@@ -73,6 +73,30 @@ class PostgresPublishingTest {
                 val third = service.publish(project.id, ByteReadChannel(zipBytes("index.html" to "third")))
                 assertEquals(third.deployment, reopened.active(project.id))
                 assertEquals(3, reopened.history(project.id).size)
+                val renamed = checkNotNull(projects.rename(project.id, owner.id, "Renamed site"))
+                assertEquals(project.copy(name = "Renamed site"), renamed)
+                assertNull(projects.rename(project.id, UUID.randomUUID().toString(), "Not mine"))
+                assertEquals(
+                    409,
+                    assertFailsWith<PublishingException> {
+                        service.deleteVersion(project.id, third.deployment.id)
+                    }.status,
+                )
+                assertFalse(reopened.deleteVersion(project.id, other.deployment.id))
+                service.deleteVersion(project.id, first.deployment.id)
+                assertNull(reopened.findById(project.id, first.deployment.id))
+                assertNull(storage.file(first.deployment.id, ""))
+                assertEquals(third.deployment, reopened.active(project.id))
+                val cached = CachedDeploymentRepository(reopened)
+                assertEquals(third.deployment, cached.active(project.id))
+                val deletion = PublishingService(projects, cached, storage, "http://localhost:8081")
+                deletion.deleteProject(project.id)
+                assertNull(cached.active(project.id))
+                assertNull(projects.findById(project.id))
+                assertEquals(emptyList(), reopened.history(project.id))
+                assertEquals(setOf(other.deployment.id), storage.deploymentIds())
+                assertNotNull(projects.findById(otherProject.id))
+                assertEquals(other.deployment, reopened.active(otherProject.id))
             }
         } finally {
             config.openConnection().use { connection ->

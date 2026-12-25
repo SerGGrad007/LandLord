@@ -54,6 +54,22 @@ class CachedDeploymentRepository(
         }
     }
 
+    override suspend fun deleteVersion(projectId: String, deploymentId: String): Boolean = lockFor(projectId).withLock {
+        try {
+            delegate.deleteVersion(projectId, deploymentId)
+        } finally {
+            invalidate(projectId)
+        }
+    }
+
+    override suspend fun deleteProject(projectId: String): Boolean = lockFor(projectId).withLock {
+        try {
+            delegate.deleteProject(projectId)
+        } finally {
+            invalidate(projectId)
+        }
+    }
+
     private fun invalidate(projectId: String) {
         synchronized(entries) { entries.remove(projectId) }
     }

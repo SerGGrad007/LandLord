@@ -12,3 +12,6 @@ data class Project(
 
 @Serializable
 data class CreateProjectRequest(val name: String)
+
+@Serializable
+data class RenameProjectRequest(val name: String)

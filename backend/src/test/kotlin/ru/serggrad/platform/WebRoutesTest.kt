@@ -18,6 +18,7 @@ class WebRoutesTest {
         override suspend fun create(name: String, ownerId: String): Project = error("Not used")
         override suspend fun findAll(ownerId: String): List<Project> = emptyList()
         override suspend fun findById(id: String): Project? = null
+        override suspend fun rename(id: String, ownerId: String, name: String): Project? = null
     }
 
     @Test

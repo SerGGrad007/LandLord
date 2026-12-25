@@ -18,6 +18,8 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.runBlocking
 import ru.serggrad.platform.api.ApiError
 import ru.serggrad.platform.auth.AuthException
 import ru.serggrad.platform.auth.AuthService
@@ -42,27 +44,35 @@ fun main() {
     require(sitePort != null && sitePort in 1..65535 && sitePort != port) {
         "SITE_PORT must be between 1 and 65535 and different from PORT"
     }
-    DatabaseConfig.fromEnvironment().createDataSource().use { database ->
-        val connect = { database.connection }
-        val projects = PostgresProjectRepository(connect).also { it.initialize() }
-        val auth = AuthService(PostgresAuthRepository(connect))
-        val deployments = CachedDeploymentRepository(PostgresDeploymentRepository(connect).also { it.initialize() })
-        val service = PublishingService(
-            projects,
-            deployments,
-            SiteStorage(Path.of(System.getenv("DATA_DIR") ?: "data")),
-            System.getenv("SITE_BASE_URL") ?: "http://localhost:$sitePort",
-        )
-        val sites = embeddedServer(Netty, host = host, port = sitePort) { siteModule(service) }
-        val api = embeddedServer(Netty, host = host, port = port) { module(projects, service, auth) }
-        try {
-            sites.start(wait = false)
-            api.start(wait = true)
-        } finally {
+    val dataDirectory = Path.of(System.getenv("DATA_DIR") ?: "data")
+    StorageLease(dataDirectory).use {
+        DatabaseConfig.fromEnvironment().createDataSource().use { database ->
+            val connect = { database.connection }
+            val projects = PostgresProjectRepository(connect).also { it.initialize() }
+            val auth = AuthService(PostgresAuthRepository(connect))
+            val deployments = CachedDeploymentRepository(PostgresDeploymentRepository(connect).also { it.initialize() })
+            val service = PublishingService(
+                projects,
+                deployments,
+                SiteStorage(dataDirectory),
+                System.getenv("SITE_BASE_URL") ?: "http://localhost:$sitePort",
+            )
+            val sites = embeddedServer(Netty, host = host, port = sitePort) { siteModule(service) }
+            val api = embeddedServer(Netty, host = host, port = port) { module(projects, service, auth) }
+            val maintenance = startStorageMaintenance(service)
             try {
-                api.stop(1000, 3000)
+                sites.start(wait = false)
+                api.start(wait = true)
             } finally {
-                sites.stop(1000, 3000)
+                try {
+                    api.stop(1000, 3000)
+                } finally {
+                    try {
+                        sites.stop(1000, 3000)
+                    } finally {
+                        runBlocking { maintenance.cancelAndJoin() }
+                    }
+                }
             }
         }
     }
