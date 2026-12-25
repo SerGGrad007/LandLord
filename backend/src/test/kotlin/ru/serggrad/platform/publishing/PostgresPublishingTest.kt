@@ -1,17 +1,17 @@
 package ru.serggrad.platform.publishing
 
 import io.ktor.utils.io.ByteReadChannel
-import java.nio.file.Files
-import java.nio.file.Path
-import java.sql.SQLException
-import java.util.UUID
-import kotlin.test.*
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.io.TempDir
 import ru.serggrad.platform.auth.PostgresAuthRepository
 import ru.serggrad.platform.database.DatabaseConfig
 import ru.serggrad.platform.project.PostgresProjectRepository
+import java.nio.file.Files
+import java.nio.file.Path
+import java.sql.SQLException
+import java.util.UUID
+import kotlin.test.*
 
 @Tag("database")
 class PostgresPublishingTest {

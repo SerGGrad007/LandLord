@@ -1,0 +1,104 @@
+name: LandLord CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Kotlin lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+
+      - name: Set up Java 21
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c
+
+      - name: Check Kotlin style
+        run: ./gradlew --no-daemon --stacktrace ktlintCheck
+
+      - name: Upload lint reports
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: lint-reports
+          path: |
+            build/reports/ktlint/
+            backend/build/reports/ktlint/
+            shared/build/reports/ktlint/
+            web/build/reports/ktlint/
+          if-no-files-found: warn
+          retention-days: 7
+
+  build-and-test:
+    name: Build and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: platform
+          POSTGRES_USER: platform
+          POSTGRES_PASSWORD: landlord-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U platform -d platform"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: jdbc:postgresql://127.0.0.1:5432/platform
+      DATABASE_USER: platform
+      DATABASE_PASSWORD: landlord-ci-only
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+
+      - name: Set up Java 21
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c
+
+      - name: Build and run tests
+        run: >-
+          ./gradlew --no-daemon --stacktrace --continue
+          :backend:assemble
+          :backend:test
+          :backend:databaseTest
+          :shared:jvmTest
+          :shared:jsNodeTest
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: test-reports
+          path: |
+            backend/build/reports/tests/
+            backend/build/test-results/
+            shared/build/reports/tests/
+            shared/build/test-results/
+          if-no-files-found: warn
+          retention-days: 7

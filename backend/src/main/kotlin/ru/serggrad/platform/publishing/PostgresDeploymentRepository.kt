@@ -1,13 +1,13 @@
 package ru.serggrad.platform.publishing
 
-import java.sql.Connection
-import java.sql.ResultSet
-import java.time.OffsetDateTime
-import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ru.serggrad.platform.api.Deployment
 import ru.serggrad.platform.api.DeploymentVersion
+import java.sql.Connection
+import java.sql.ResultSet
+import java.time.OffsetDateTime
+import java.util.UUID
 
 class PostgresDeploymentRepository(
     private val connectionFactory: () -> Connection,
@@ -35,7 +35,7 @@ class PostgresDeploymentRepository(
                     it.executeQuery().use { rows -> check(rows.next()) { "Project no longer exists" } }
                 }
                 connection.prepareStatement(
-                    "INSERT INTO deployments (id, project_id, created_at, file_count, total_bytes) VALUES (?, ?, ?, ?, ?)"
+                    "INSERT INTO deployments (id, project_id, created_at, file_count, total_bytes) VALUES (?, ?, ?, ?, ?)",
                 ).use {
                     it.setObject(1, UUID.fromString(deployment.id))
                     it.setObject(2, UUID.fromString(deployment.projectId))
@@ -46,7 +46,7 @@ class PostgresDeploymentRepository(
                 }
                 connection.prepareStatement(
                     "INSERT INTO project_publications (project_id, deployment_id) VALUES (?, ?) " +
-                        "ON CONFLICT (project_id) DO UPDATE SET deployment_id = EXCLUDED.deployment_id"
+                        "ON CONFLICT (project_id) DO UPDATE SET deployment_id = EXCLUDED.deployment_id",
                 ).use {
                     it.setObject(1, UUID.fromString(deployment.projectId))
                     it.setObject(2, UUID.fromString(deployment.id))
@@ -64,7 +64,7 @@ class PostgresDeploymentRepository(
         connectionFactory().use { connection ->
             connection.prepareStatement(
                 "SELECT d.* FROM deployments d JOIN project_publications p " +
-                    "ON p.project_id = d.project_id AND p.deployment_id = d.id WHERE p.project_id = ?"
+                    "ON p.project_id = d.project_id AND p.deployment_id = d.id WHERE p.project_id = ?",
             ).use {
                 it.setObject(1, UUID.fromString(projectId))
                 it.executeQuery().use { rows ->
@@ -79,7 +79,7 @@ class PostgresDeploymentRepository(
             connection.prepareStatement(
                 "SELECT d.*, COALESCE(p.deployment_id = d.id, false) AS is_active " +
                     "FROM deployments d LEFT JOIN project_publications p ON p.project_id = d.project_id " +
-                    "WHERE d.project_id = ? ORDER BY d.created_at DESC, d.id DESC"
+                    "WHERE d.project_id = ? ORDER BY d.created_at DESC, d.id DESC",
             ).use { statement ->
                 statement.setObject(1, UUID.fromString(projectId))
                 statement.executeQuery().use { rows ->
@@ -110,7 +110,7 @@ class PostgresDeploymentRepository(
                 }
                 connection.prepareStatement(
                     "INSERT INTO project_publications (project_id, deployment_id) VALUES (?, ?) " +
-                        "ON CONFLICT (project_id) DO UPDATE SET deployment_id = EXCLUDED.deployment_id"
+                        "ON CONFLICT (project_id) DO UPDATE SET deployment_id = EXCLUDED.deployment_id",
                 ).use {
                     it.setObject(1, UUID.fromString(projectId))
                     it.setObject(2, UUID.fromString(deploymentId))
@@ -125,12 +125,10 @@ class PostgresDeploymentRepository(
         }
     }
 
-    private fun find(connection: Connection, projectId: String, deploymentId: String): Deployment? {
-        return connection.prepareStatement("SELECT * FROM deployments WHERE project_id = ? AND id = ?").use {
-            it.setObject(1, UUID.fromString(projectId))
-            it.setObject(2, UUID.fromString(deploymentId))
-            it.executeQuery().use { rows -> if (rows.next()) rows.deployment() else null }
-        }
+    private fun find(connection: Connection, projectId: String, deploymentId: String): Deployment? = connection.prepareStatement("SELECT * FROM deployments WHERE project_id = ? AND id = ?").use {
+        it.setObject(1, UUID.fromString(projectId))
+        it.setObject(2, UUID.fromString(deploymentId))
+        it.executeQuery().use { rows -> if (rows.next()) rows.deployment() else null }
     }
 
     private fun ResultSet.deployment() = Deployment(

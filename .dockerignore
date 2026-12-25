@@ -1,5 +1,6 @@
 **
 !Dockerfile
+!.editorconfig
 !docker/
 !docker/entrypoint.sh
 !gradlew

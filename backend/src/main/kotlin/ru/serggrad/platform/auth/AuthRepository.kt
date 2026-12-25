@@ -1,7 +1,7 @@
 package ru.serggrad.platform.auth
 
-import java.time.Instant
 import ru.serggrad.platform.api.User
+import java.time.Instant
 
 data class Account(val user: User, val passwordHash: String)
 

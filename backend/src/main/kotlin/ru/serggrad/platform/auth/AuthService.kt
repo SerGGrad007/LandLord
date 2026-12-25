@@ -1,17 +1,17 @@
 package ru.serggrad.platform.auth
 
-import java.security.MessageDigest
-import java.security.SecureRandom
-import java.time.Clock
-import java.time.Duration
-import java.util.HexFormat
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
 import ru.serggrad.platform.api.AuthResponse
 import ru.serggrad.platform.api.CredentialsRequest
 import ru.serggrad.platform.api.User
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.time.Clock
+import java.time.Duration
+import java.util.HexFormat
+import java.util.Locale
 
 class AuthException(val status: Int, val code: String, message: String) : RuntimeException(message)
 
@@ -67,7 +67,11 @@ class AuthService(
 
     private suspend fun <T> passwordOperation(block: suspend () -> T): T {
         if (!passwordSlots.tryAcquire()) throw AuthException(429, "AUTH_BUSY", "Try again shortly")
-        return try { block() } finally { passwordSlots.release() }
+        return try {
+            block()
+        } finally {
+            passwordSlots.release()
+        }
     }
 
     private fun normalize(username: String) = username.trim().lowercase(Locale.ROOT)

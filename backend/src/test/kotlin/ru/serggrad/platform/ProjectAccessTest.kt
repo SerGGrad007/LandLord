@@ -4,16 +4,16 @@ import io.ktor.client.request.*
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.*
 import io.ktor.server.testing.testApplication
-import java.nio.file.Files
-import java.nio.file.Path
-import java.util.UUID
-import kotlin.test.*
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.io.TempDir
 import ru.serggrad.platform.api.*
 import ru.serggrad.platform.auth.AuthService
 import ru.serggrad.platform.publishing.*
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.UUID
+import kotlin.test.*
 
 class ProjectAccessTest {
     @TempDir lateinit var root: Path
@@ -37,11 +37,14 @@ class ProjectAccessTest {
             assertEquals(HttpStatusCode.Created, created.status)
             val project = Json.decodeFromString<Project>(created.bodyAsText())
             assertEquals(alice.user.id, project.ownerId)
-            assertEquals(HttpStatusCode.BadRequest, client.post("/api/projects") {
-                bearerAuth(bob.token)
-                contentType(ContentType.Application.Json)
-                setBody("""{"name":"Forged owner","ownerId":"${alice.user.id}"}""")
-            }.status)
+            assertEquals(
+                HttpStatusCode.BadRequest,
+                client.post("/api/projects") {
+                    bearerAuth(bob.token)
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"name":"Forged owner","ownerId":"${alice.user.id}"}""")
+                }.status,
+            )
             val path = "/api/projects/${project.id}"
             val uploaded = client.post("$path/deployments") {
                 bearerAuth(alice.token)
@@ -85,11 +88,14 @@ class ProjectAccessTest {
             val foreign = client.get(path) { bearerAuth(bob.token) }
             assertEquals(unknown.bodyAsText(), foreign.bodyAsText())
             assertEquals(HttpStatusCode.Unauthorized, client.get(path) { bearerAuth("forged-token") }.status)
-            assertEquals(HttpStatusCode.OK, client.put("$path/publication") {
-                bearerAuth(alice.token)
-                contentType(ContentType.Application.Json)
-                setBody(Json.encodeToString(ActivatePublicationRequest(publication!!.deployment.id)))
-            }.status)
+            assertEquals(
+                HttpStatusCode.OK,
+                client.put("$path/publication") {
+                    bearerAuth(alice.token)
+                    contentType(ContentType.Application.Json)
+                    setBody(Json.encodeToString(ActivatePublicationRequest(publication!!.deployment.id)))
+                }.status,
+            )
         }
         testApplication {
             application { siteModule(service) }

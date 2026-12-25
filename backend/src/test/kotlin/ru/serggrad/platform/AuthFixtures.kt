@@ -4,8 +4,6 @@ import io.ktor.client.HttpClient
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.bearerAuth
 import io.ktor.server.testing.ApplicationTestBuilder
-import java.time.Instant
-import java.util.UUID
 import ru.serggrad.platform.api.Project
 import ru.serggrad.platform.api.User
 import ru.serggrad.platform.auth.Account
@@ -13,6 +11,8 @@ import ru.serggrad.platform.auth.AuthRepository
 import ru.serggrad.platform.auth.AuthService
 import ru.serggrad.platform.auth.tokenHash
 import ru.serggrad.platform.project.ProjectRepository
+import java.time.Instant
+import java.util.UUID
 
 internal const val TEST_USER_ID = "00000000-0000-0000-0000-000000000001"
 internal val TEST_TOKEN = "a".repeat(64)
@@ -55,7 +55,9 @@ internal class MemoryAuthRepository : AuthRepository {
         return accounts.values.firstOrNull { it.user.id == session.first }?.user
     }
 
-    override suspend fun deleteSession(tokenHash: String) { sessions.remove(tokenHash) }
+    override suspend fun deleteSession(tokenHash: String) {
+        sessions.remove(tokenHash)
+    }
 }
 
 internal class MemoryProjectRepository : ProjectRepository {
@@ -67,8 +69,7 @@ internal class MemoryProjectRepository : ProjectRepository {
         return project
     }
 
-    override suspend fun findAll(ownerId: String): List<Project> =
-        projects.values.filter { it.ownerId == ownerId }.reversed()
+    override suspend fun findAll(ownerId: String): List<Project> = projects.values.filter { it.ownerId == ownerId }.reversed()
 
     override suspend fun findById(id: String): Project? = projects[id]
 }

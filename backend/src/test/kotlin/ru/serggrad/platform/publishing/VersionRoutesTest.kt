@@ -5,10 +5,6 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.*
 import io.ktor.server.testing.testApplication
 import io.ktor.utils.io.ByteReadChannel
-import java.nio.file.Files
-import java.nio.file.Path
-import java.util.UUID
-import kotlin.test.*
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.io.TempDir
@@ -19,6 +15,10 @@ import ru.serggrad.platform.api.Publication
 import ru.serggrad.platform.module
 import ru.serggrad.platform.signedInClient
 import ru.serggrad.platform.testAuth
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.UUID
+import kotlin.test.*
 
 class VersionRoutesTest {
     @TempDir lateinit var root: Path
@@ -79,18 +79,29 @@ class VersionRoutesTest {
         }
         assertEquals(HttpStatusCode.BadRequest, invalid.status)
         assertEquals("INVALID_DEPLOYMENT_ID", Json.decodeFromString<ApiError>(invalid.bodyAsText()).code)
-        assertEquals(HttpStatusCode.BadRequest, signedIn.put("/api/projects/${fixture.id}/publication") {
-            contentType(ContentType.Application.Json); setBody("{}")
-        }.status)
-        assertEquals(HttpStatusCode.UnsupportedMediaType, signedIn.put("/api/projects/${fixture.id}/publication") {
-            contentType(ContentType.Text.Plain); setBody("{}");
-        }.status)
+        assertEquals(
+            HttpStatusCode.BadRequest,
+            signedIn.put("/api/projects/${fixture.id}/publication") {
+                contentType(ContentType.Application.Json)
+                setBody("{}")
+            }.status,
+        )
+        assertEquals(
+            HttpStatusCode.UnsupportedMediaType,
+            signedIn.put("/api/projects/${fixture.id}/publication") {
+                contentType(ContentType.Text.Plain)
+                setBody("{}")
+            }.status,
+        )
         assertEquals(HttpStatusCode.BadRequest, signedIn.get("/api/projects/invalid/deployments").status)
         assertEquals(HttpStatusCode.NotFound, signedIn.get("/api/projects/${UUID.randomUUID()}/deployments").status)
-        assertEquals(HttpStatusCode.NotFound, signedIn.put("/api/projects/${UUID.randomUUID()}/publication") {
-            contentType(ContentType.Application.Json)
-            setBody(Json.encodeToString(ActivatePublicationRequest(current.deployment.id)))
-        }.status)
+        assertEquals(
+            HttpStatusCode.NotFound,
+            signedIn.put("/api/projects/${UUID.randomUUID()}/publication") {
+                contentType(ContentType.Application.Json)
+                setBody(Json.encodeToString(ActivatePublicationRequest(current.deployment.id)))
+            }.status,
+        )
         assertEquals(current, fixture.service.current(fixture.id))
     }
 

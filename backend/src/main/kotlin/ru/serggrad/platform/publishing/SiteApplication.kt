@@ -26,8 +26,11 @@ fun Application.siteModule(service: PublishingService) {
     routing {
         get("/sites/{id}") {
             val id = canonicalUuid(call.parameters["id"].orEmpty())
-            if (id == null) call.respondText("Not found", status = HttpStatusCode.NotFound)
-            else call.respondRedirect("/sites/$id/")
+            if (id == null) {
+                call.respondText("Not found", status = HttpStatusCode.NotFound)
+            } else {
+                call.respondRedirect("/sites/$id/")
+            }
         }
         get("/sites/{id}/{path...}") {
             val id = canonicalUuid(call.parameters["id"].orEmpty())

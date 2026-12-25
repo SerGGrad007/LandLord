@@ -6,12 +6,12 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.server.testing.testApplication
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 import org.junit.jupiter.api.Tag
 import ru.serggrad.platform.api.Project
 import ru.serggrad.platform.project.ProjectRepository
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class WebRoutesTest {
     private val projects = object : ProjectRepository {

@@ -4,10 +4,6 @@ import io.ktor.client.request.*
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.*
 import io.ktor.server.testing.testApplication
-import java.nio.file.Path
-import java.time.Instant
-import java.util.UUID
-import kotlin.test.*
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.io.TempDir
 import ru.serggrad.platform.TEST_USER_ID
@@ -18,6 +14,10 @@ import ru.serggrad.platform.module
 import ru.serggrad.platform.project.ProjectRepository
 import ru.serggrad.platform.signedInClient
 import ru.serggrad.platform.testAuth
+import java.nio.file.Path
+import java.time.Instant
+import java.util.UUID
+import kotlin.test.*
 
 class PublishingRoutesTest {
     @TempDir lateinit var root: Path
@@ -78,15 +78,27 @@ class PublishingRoutesTest {
         assertEquals(ids[1], fixture.deployments.active(fixture.id)?.id)
         assertEquals("version1", java.nio.file.Files.readString(fixture.service.storage.file(ids[1], "")!!))
         assertEquals("version0", java.nio.file.Files.readString(fixture.service.storage.file(ids[0], "")!!))
-        assertEquals(HttpStatusCode.UnsupportedMediaType, signedIn.post("/api/projects/${fixture.id}/deployments") {
-            contentType(ContentType.Text.Plain); setBody("not ZIP")
-        }.status)
-        assertEquals(HttpStatusCode.NotFound, signedIn.post("/api/projects/${UUID.randomUUID()}/deployments") {
-            contentType(ContentType("application", "zip")); setBody(zipBytes("index.html" to "hi"))
-        }.status)
-        assertEquals(HttpStatusCode.BadRequest, signedIn.post("/api/projects/invalid/deployments") {
-            contentType(ContentType("application", "zip")); setBody(byteArrayOf())
-        }.status)
+        assertEquals(
+            HttpStatusCode.UnsupportedMediaType,
+            signedIn.post("/api/projects/${fixture.id}/deployments") {
+                contentType(ContentType.Text.Plain)
+                setBody("not ZIP")
+            }.status,
+        )
+        assertEquals(
+            HttpStatusCode.NotFound,
+            signedIn.post("/api/projects/${UUID.randomUUID()}/deployments") {
+                contentType(ContentType("application", "zip"))
+                setBody(zipBytes("index.html" to "hi"))
+            }.status,
+        )
+        assertEquals(
+            HttpStatusCode.BadRequest,
+            signedIn.post("/api/projects/invalid/deployments") {
+                contentType(ContentType("application", "zip"))
+                setBody(byteArrayOf())
+            }.status,
+        )
     }
 
     @Test
@@ -123,8 +135,7 @@ internal class Fixture(root: Path, limits: UploadLimits = UploadLimits()) {
             .filter { it.projectId == projectId }
             .sortedWith(compareByDescending<Deployment> { Instant.parse(it.createdAt) }.thenByDescending { it.id })
             .map { it.version(active[projectId]?.id == it.id) }
-        override suspend fun findById(projectId: String, deploymentId: String) =
-            versions[deploymentId]?.takeIf { it.projectId == projectId }
+        override suspend fun findById(projectId: String, deploymentId: String) = versions[deploymentId]?.takeIf { it.projectId == projectId }
         override suspend fun activate(projectId: String, deploymentId: String): Deployment? {
             val selected = findById(projectId, deploymentId) ?: return null
             active[projectId] = selected

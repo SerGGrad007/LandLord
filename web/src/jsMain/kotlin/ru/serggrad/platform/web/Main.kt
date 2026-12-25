@@ -1,8 +1,5 @@
 package ru.serggrad.platform.web
 
-import kotlin.coroutines.Continuation
-import kotlin.coroutines.EmptyCoroutineContext
-import kotlin.coroutines.startCoroutine
 import kotlinx.browser.document
 import kotlinx.browser.window
 import org.w3c.dom.HTMLAnchorElement
@@ -12,6 +9,9 @@ import org.w3c.files.File
 import ru.serggrad.platform.api.DeploymentVersion
 import ru.serggrad.platform.api.Project
 import ru.serggrad.platform.api.Publication
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.coroutines.startCoroutine
 
 fun main() {
     val api = Api()
@@ -44,7 +44,10 @@ private class Dashboard(private val api: Api) {
         button("choose-file").onclick = { input("zip-file").click() }
         input("zip-file").addEventListener("change", { chooseFile(input("zip-file").files?.item(0)) })
         button("clear-file").onclick = { chooseFile(null) }
-        element("upload-form").addEventListener("submit", { event -> event.preventDefault(); upload() })
+        element("upload-form").addEventListener("submit", { event ->
+            event.preventDefault()
+            upload()
+        })
         button("copy-url").onclick = { copyUrl() }
         button("cancel-activation").onclick = { element("activation-dialog").asDynamic().close() }
         element("activation-form").addEventListener("submit", { event ->
@@ -65,8 +68,11 @@ private class Dashboard(private val api: Api) {
             dropZone.classList.remove("drag-over")
             if (!busy && ready) {
                 val files = event.asDynamic().dataTransfer.files
-                if ((files.length as Int) == 1) chooseFile(files.item(0) as File)
-                else uploadError("Выберите один ZIP-архив.")
+                if ((files.length as Int) == 1) {
+                    chooseFile(files.item(0) as File)
+                } else {
+                    uploadError("Выберите один ZIP-архив.")
+                }
             }
         })
         window.addEventListener("dragover", { it.preventDefault() })
@@ -109,7 +115,9 @@ private class Dashboard(private val api: Api) {
                     visible("project-detail", false)
                     visible("welcome", true)
                     window.history.replaceState(null, "", window.location.pathname)
-                } else select(id, false)
+                } else {
+                    select(id, false)
+                }
             } catch (error: Throwable) {
                 text("list-error", errorMessage(error))
                 visible("list-error", true)
@@ -224,8 +232,13 @@ private class Dashboard(private val api: Api) {
             val row = node("tr", if (version.isActive) "active-row" else "")
             val identity = node("td")
             identity.appendChild(node("span", "mono version-id", version.id.take(8)).apply { title = version.id })
-            identity.appendChild(node("span", if (version.isActive) "badge success" else "badge neutral",
-                if (version.isActive) "Активная" else "Сохранена"))
+            identity.appendChild(
+                node(
+                    "span",
+                    if (version.isActive) "badge success" else "badge neutral",
+                    if (version.isActive) "Активная" else "Сохранена",
+                ),
+            )
             row.appendChild(identity)
             row.appendChild(node("td", "date-cell", formatDate(version.createdAt)))
             row.appendChild(node("td", "numeric", version.fileCount.toString()))
@@ -238,7 +251,9 @@ private class Dashboard(private val api: Api) {
                 activate.setAttribute("aria-label", "Активировать версию ${version.id.take(8)}")
                 activate.onclick = { confirmActivation(version) }
                 action.appendChild(activate)
-            } else action.appendChild(node("span", "muted", "На сайте"))
+            } else {
+                action.appendChild(node("span", "muted", "На сайте"))
+            }
             row.appendChild(action)
             body.appendChild(row)
         }

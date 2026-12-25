@@ -1,7 +1,7 @@
 FROM eclipse-temurin:21-jdk-jammy AS build
 WORKDIR /workspace
 
-COPY gradlew gradle.properties settings.gradle.kts build.gradle.kts ./
+COPY gradlew gradle.properties settings.gradle.kts build.gradle.kts .editorconfig ./
 COPY gradle ./gradle
 COPY kotlin-js-store ./kotlin-js-store
 COPY backend ./backend

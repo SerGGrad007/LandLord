@@ -1,12 +1,12 @@
 package ru.serggrad.platform.project
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import ru.serggrad.platform.api.Project
 import java.sql.Connection
 import java.sql.ResultSet
 import java.time.OffsetDateTime
 import java.util.UUID
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import ru.serggrad.platform.api.Project
 
 class PostgresProjectRepository(
     private val connectionFactory: () -> Connection,
@@ -30,7 +30,7 @@ class PostgresProjectRepository(
     override suspend fun create(name: String, ownerId: String): Project = withContext(Dispatchers.IO) {
         connectionFactory().use { connection ->
             connection.prepareStatement(
-                "INSERT INTO projects (id, name, owner_id) VALUES (?, ?, ?) RETURNING id, name, created_at, owner_id"
+                "INSERT INTO projects (id, name, owner_id) VALUES (?, ?, ?) RETURNING id, name, created_at, owner_id",
             ).use { statement ->
                 statement.setObject(1, UUID.randomUUID())
                 statement.setString(2, name)
@@ -46,7 +46,7 @@ class PostgresProjectRepository(
     override suspend fun findAll(ownerId: String): List<Project> = withContext(Dispatchers.IO) {
         connectionFactory().use { connection ->
             connection.prepareStatement(
-                "SELECT id, name, created_at, owner_id FROM projects WHERE owner_id = ? ORDER BY created_at DESC, id DESC"
+                "SELECT id, name, created_at, owner_id FROM projects WHERE owner_id = ? ORDER BY created_at DESC, id DESC",
             ).use { statement ->
                 statement.setObject(1, UUID.fromString(ownerId))
                 statement.executeQuery().use { result ->
@@ -61,7 +61,7 @@ class PostgresProjectRepository(
     override suspend fun findById(id: String): Project? = withContext(Dispatchers.IO) {
         connectionFactory().use { connection ->
             connection.prepareStatement(
-                "SELECT id, name, created_at, owner_id FROM projects WHERE id = ?"
+                "SELECT id, name, created_at, owner_id FROM projects WHERE id = ?",
             ).use { statement ->
                 statement.setObject(1, UUID.fromString(id))
                 statement.executeQuery().use { result ->

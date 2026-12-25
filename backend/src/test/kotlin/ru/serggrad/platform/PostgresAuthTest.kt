@@ -1,8 +1,5 @@
 package ru.serggrad.platform
 
-import java.time.Instant
-import java.util.UUID
-import kotlin.test.*
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
@@ -11,6 +8,9 @@ import ru.serggrad.platform.auth.PostgresAuthRepository
 import ru.serggrad.platform.auth.tokenHash
 import ru.serggrad.platform.database.DatabaseConfig
 import ru.serggrad.platform.project.PostgresProjectRepository
+import java.time.Instant
+import java.util.UUID
+import kotlin.test.*
 
 @Tag("database")
 class PostgresAuthTest {

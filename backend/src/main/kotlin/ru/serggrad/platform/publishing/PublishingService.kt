@@ -61,6 +61,7 @@ class PublishingService(
     }
 
     private fun publication(deployment: Deployment) = Publication(
-        deployment, "${siteBaseUrl.trimEnd('/')}/sites/${deployment.projectId}/",
+        deployment,
+        "${siteBaseUrl.trimEnd('/')}/sites/${deployment.projectId}/",
     )
 }

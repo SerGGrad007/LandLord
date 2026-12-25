@@ -17,7 +17,6 @@ import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
-import java.nio.file.Path
 import kotlinx.coroutines.CancellationException
 import ru.serggrad.platform.api.ApiError
 import ru.serggrad.platform.auth.AuthException
@@ -29,6 +28,7 @@ import ru.serggrad.platform.project.PostgresProjectRepository
 import ru.serggrad.platform.project.ProjectRepository
 import ru.serggrad.platform.project.projectRoutes
 import ru.serggrad.platform.publishing.*
+import java.nio.file.Path
 
 fun main() {
     val host = System.getenv("HOST") ?: "127.0.0.1"
@@ -47,7 +47,9 @@ fun main() {
     val auth = AuthService(PostgresAuthRepository(config::openConnection))
     val deployments = PostgresDeploymentRepository(config::openConnection).also { it.initialize() }
     val service = PublishingService(
-        projects, deployments, SiteStorage(Path.of(System.getenv("DATA_DIR") ?: "data")),
+        projects,
+        deployments,
+        SiteStorage(Path.of(System.getenv("DATA_DIR") ?: "data")),
         System.getenv("SITE_BASE_URL") ?: "http://localhost:$sitePort",
     )
     val sites = embeddedServer(Netty, host = host, port = sitePort) { siteModule(service) }

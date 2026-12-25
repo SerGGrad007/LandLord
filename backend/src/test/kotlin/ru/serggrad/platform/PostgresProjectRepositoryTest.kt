@@ -1,10 +1,5 @@
 package ru.serggrad.platform
 
-import java.time.Instant
-import java.util.UUID
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
@@ -12,6 +7,11 @@ import org.junit.jupiter.api.Tag
 import ru.serggrad.platform.auth.PostgresAuthRepository
 import ru.serggrad.platform.database.DatabaseConfig
 import ru.serggrad.platform.project.PostgresProjectRepository
+import java.time.Instant
+import java.util.UUID
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 @Tag("database")
 class PostgresProjectRepositoryTest {

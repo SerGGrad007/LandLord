@@ -9,6 +9,7 @@
 ## Готовые функции
 
 - Запуск приложения и PostgreSQL одной командой Docker Compose.
+- CI на каждый push: линтер, сборка и автоматические тесты с PostgreSQL.
 - Регистрация, вход и выход; отдельный список проектов каждого пользователя.
 - Проверка владельца при просмотре проекта, загрузке ZIP и переключении версии.
 - Создание проектов, просмотр списка и поиск в веб-интерфейсе.
@@ -113,11 +114,13 @@ docker compose up --build -d --wait
 Для самостоятельных проверок через Gradle нужен **JDK 21**. Команды из корня репозитория:
 
 ```powershell
+.\gradlew.bat ktlintCheck
 .\gradlew.bat :shared:jvmTest :shared:jsNodeTest
 .\gradlew.bat :backend:build
 .\gradlew.bat :backend:databaseTest
 ```
 
+`ktlintCheck` проверяет оформление Kotlin. Для автоформатирования используйте `ktlintFormat`.
 `shared:jvmTest` и `shared:jsNodeTest` проверяют контракт API на JVM и JavaScript.
 `build` собирает клиент и backend и запускает обычные тесты.
 `databaseTest` отдельно проверяет работу с PostgreSQL; нужны запущенная БД
@@ -126,6 +129,7 @@ docker compose up --build -d --wait
 
 ## Дополнительные инструкции
 
+- [CI: состав проверок, отчёты и команды линтера](docs/ci.md).
 - [Docker: первый запуск, сохранение данных, логи и пересборка](docs/docker.md).
 - [Аккаунты, доступ к проектам, API входа и сценарий проверки](docs/authentication.md).
 - [Переменные окружения и настройка портов](docs/configuration.md).

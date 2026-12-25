@@ -1,10 +1,10 @@
 package ru.serggrad.platform.web
 
+import kotlinx.browser.window
+import ru.serggrad.platform.api.User
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
-import kotlinx.browser.window
-import ru.serggrad.platform.api.User
 
 class AuthScreen(private val api: Api, private val onSignedIn: (User) -> Unit) {
     private var registration = false
@@ -25,15 +25,17 @@ class AuthScreen(private val api: Api, private val onSignedIn: (User) -> Unit) {
         visible("boot-message", false)
         if (AuthSession.token == null) {
             render()
-        } else run {
-            setBusy(true)
-            try {
-                signedIn(api.me())
-            } catch (error: Throwable) {
-                render()
-                showError(error)
-            } finally {
-                setBusy(false)
+        } else {
+            run {
+                setBusy(true)
+                try {
+                    signedIn(api.me())
+                } catch (error: Throwable) {
+                    render()
+                    showError(error)
+                } finally {
+                    setBusy(false)
+                }
             }
         }
     }

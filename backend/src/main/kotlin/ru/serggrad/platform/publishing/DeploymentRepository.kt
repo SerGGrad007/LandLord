@@ -3,8 +3,7 @@ package ru.serggrad.platform.publishing
 import ru.serggrad.platform.api.Deployment
 import ru.serggrad.platform.api.DeploymentVersion
 
-internal fun Deployment.version(isActive: Boolean) =
-    DeploymentVersion(id, projectId, createdAt, fileCount, totalBytes, isActive)
+internal fun Deployment.version(isActive: Boolean) = DeploymentVersion(id, projectId, createdAt, fileCount, totalBytes, isActive)
 
 interface DeploymentRepository {
     suspend fun publish(deployment: Deployment)

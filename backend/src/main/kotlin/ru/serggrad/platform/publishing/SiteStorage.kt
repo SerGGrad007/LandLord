@@ -1,5 +1,6 @@
 package ru.serggrad.platform.publishing
 
+import ru.serggrad.platform.api.Deployment
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
@@ -12,7 +13,6 @@ import java.util.UUID
 import java.util.zip.CRC32
 import java.util.zip.ZipException
 import java.util.zip.ZipFile
-import ru.serggrad.platform.api.Deployment
 
 class PublishingException(val status: Int, val code: String, message: String) : RuntimeException(message)
 
@@ -57,7 +57,11 @@ class SiteStorage(directory: Path, val limits: UploadLimits = UploadLimits()) {
                 invalid("ZIP must contain index.html at its root")
             }
             val deployment = Deployment(
-                UUID.randomUUID().toString(), projectId, Instant.now().truncatedTo(ChronoUnit.MICROS).toString(), stats.first, stats.second,
+                UUID.randomUUID().toString(),
+                projectId,
+                Instant.now().truncatedTo(ChronoUnit.MICROS).toString(),
+                stats.first,
+                stats.second,
             )
             Files.move(unpacked, deployments.resolve(deployment.id))
             return deployment
@@ -185,10 +189,13 @@ class SiteStorage(directory: Path, val limits: UploadLimits = UploadLimits()) {
             if (parts.size > 20) return null
             val reserved = Regex("(?i)(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\..*)?")
             if (parts.any { part ->
-                part.isEmpty() || part == "." || part == ".." || part.length > 100 ||
-                    part.endsWith('.') || part.endsWith(' ') || reserved.matches(part) ||
-                    part.any { it.code < 32 || it in ":*?\"<>|" }
-            }) return null
+                    part.isEmpty() || part == "." || part == ".." || part.length > 100 ||
+                        part.endsWith('.') || part.endsWith(' ') || reserved.matches(part) ||
+                        part.any { it.code < 32 || it in ":*?\"<>|" }
+                }
+            ) {
+                return null
+            }
             return value
         }
         private fun invalid(message: String): Nothing = throw PublishingException(400, "INVALID_ZIP", message)

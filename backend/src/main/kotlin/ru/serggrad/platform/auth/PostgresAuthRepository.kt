@@ -1,21 +1,21 @@
 package ru.serggrad.platform.auth
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import ru.serggrad.platform.api.User
 import java.sql.Connection
 import java.sql.ResultSet
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.UUID
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import ru.serggrad.platform.api.User
 
 class PostgresAuthRepository(private val connectionFactory: () -> Connection) : AuthRepository {
     override suspend fun create(username: String, passwordHash: String): User? = withContext(Dispatchers.IO) {
         connectionFactory().use { connection ->
             connection.prepareStatement(
                 "INSERT INTO users (id, username, password_hash) VALUES (?, ?, ?) " +
-                    "ON CONFLICT (username) DO NOTHING RETURNING id, username, created_at"
+                    "ON CONFLICT (username) DO NOTHING RETURNING id, username, created_at",
             ).use { statement ->
                 statement.setObject(1, UUID.randomUUID())
                 statement.setString(2, username)
@@ -59,7 +59,7 @@ class PostgresAuthRepository(private val connectionFactory: () -> Connection) : 
         connectionFactory().use { connection ->
             connection.prepareStatement(
                 "SELECT u.id, u.username, u.created_at FROM sessions s JOIN users u ON u.id = s.user_id " +
-                    "WHERE s.token_hash = ? AND s.expires_at > ?"
+                    "WHERE s.token_hash = ? AND s.expires_at > ?",
             ).use {
                 it.setString(1, tokenHash)
                 it.setObject(2, now.atOffset(ZoneOffset.UTC))
@@ -78,7 +78,8 @@ class PostgresAuthRepository(private val connectionFactory: () -> Connection) : 
     }
 
     private fun ResultSet.user() = User(
-        getObject("id", UUID::class.java).toString(), getString("username"),
+        getObject("id", UUID::class.java).toString(),
+        getString("username"),
         getObject("created_at", OffsetDateTime::class.java).toInstant().toString(),
     )
 }

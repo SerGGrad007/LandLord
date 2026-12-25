@@ -15,7 +15,7 @@ import ru.serggrad.platform.auth.requireOwner
 import ru.serggrad.platform.auth.requireUser
 
 private val projectIdPattern = Regex(
-    "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+    "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
 )
 
 fun Route.projectRoutes(repository: ProjectRepository, auth: AuthService) {
