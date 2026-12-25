@@ -4,6 +4,46 @@ The `web` module is a Kotlin/JS browser application. Its Russian management UI
 creates projects, uploads ZIP files, opens publications and activates saved versions.
 It shares serializable API contracts with the backend through the `shared` module.
 
+## Code organization
+
+All files below are in `web/src/jsMain/kotlin/ru/serggrad/platform/web`.
+
+| File | Responsibility |
+| --- | --- |
+| `Main.kt` | Connects authentication, dashboard state, view and controller |
+| `DashboardState.kt` | Projects, selection, search query, versions, selected ZIP, loading flags and detail request generation |
+| `DashboardActions.kt` | Actions exposed to DOM event handlers |
+| `DashboardController.kt` | Calls the API, validates input and updates dashboard state; does not access the DOM |
+| `DashboardEvents.kt` | Connects clicks, forms, drag-and-drop and hash changes to actions |
+| `DashboardView.kt` | Updates screen sections, messages, controls, dialogs and browser navigation |
+| `DashboardRendering.kt` | Renders the project list, publication link and version table |
+| `Api.kt` | HTTP requests and typed JSON serialization |
+| `ManagementDialog.kt` | Rename and deletion confirmation dialogs |
+| `AuthScreen.kt`, `AuthSession.kt` | Authentication UI and the current session token |
+| `Dom.kt`, `ApiErrors.kt` | DOM/formatting helpers and user-facing API errors |
+
+An event calls a `DashboardActions` method implemented by the controller. The
+controller uses `Api`, updates `DashboardState`, then asks the view to render.
+The view and render functions do not send HTTP requests. Rendered elements use
+callbacks to invoke actions; `Main.kt` wires these dependencies once after sign-in.
+
+Each detail load receives a generation number. Responses are applied only when
+both the generation and selected project still match, so an old request cannot
+overwrite another project's screen. Clearing the selection invalidates pending
+detail requests. Project mutations and file uploads are disabled while the project
+list is refreshing, preventing that response from overwriting a concurrent rename.
+Search stays available during loading. URLs in publication links are restricted to
+HTTP/HTTPS, and old links are cleared before rendering another publication.
+
+The code uses the existing Kotlin coroutine primitives and browser APIs; this
+organization introduces no new runtime dependencies or frontend framework.
+
+For a manual regression check, use two projects: switch between them, search,
+upload a ZIP, activate an older version, rename the selected project, delete an
+inactive version and delete a disposable project. Also check copying/opening the
+publication link, error messages and opening a dashboard URL with a project hash.
+
+
 ## Run locally with Gradle
 
 For the full Docker setup, see [Docker instructions](docker.md).

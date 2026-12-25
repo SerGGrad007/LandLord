@@ -2,7 +2,7 @@ services:
   app:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: docker/Dockerfile
     init: true
     environment:
       DATABASE_URL: jdbc:postgresql://db:5432/platform
