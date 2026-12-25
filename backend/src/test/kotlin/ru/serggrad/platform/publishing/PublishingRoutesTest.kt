@@ -123,7 +123,7 @@ internal class Fixture(root: Path, limits: UploadLimits = UploadLimits()) {
         override suspend fun findAll(ownerId: String) = listOf(project).filter { it.ownerId == ownerId }
         override suspend fun findById(id: String) = project.takeIf { it.id == id }
     }
-    val deployments = object : DeploymentRepository {
+    val deployments = CachedDeploymentRepository(object : DeploymentRepository {
         private val active = mutableMapOf<String, Deployment>()
         private val versions = mutableMapOf<String, Deployment>()
         override suspend fun publish(deployment: Deployment) {
@@ -141,6 +141,6 @@ internal class Fixture(root: Path, limits: UploadLimits = UploadLimits()) {
             active[projectId] = selected
             return selected
         }
-    }
+    })
     val service = PublishingService(projects, deployments, SiteStorage(root, limits), "http://localhost:8081")
 }

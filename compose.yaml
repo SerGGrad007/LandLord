@@ -7,6 +7,7 @@ services:
     environment:
       DATABASE_URL: jdbc:postgresql://db:5432/platform
       DATABASE_USER: ${DATABASE_USER:-platform}
+      DATABASE_POOL_SIZE: ${DATABASE_POOL_SIZE:-10}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env or PowerShell}
       HOST: 0.0.0.0
       PORT: "8080"

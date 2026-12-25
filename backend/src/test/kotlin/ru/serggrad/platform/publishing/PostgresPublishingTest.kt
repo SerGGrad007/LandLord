@@ -25,53 +25,55 @@ class PostgresPublishingTest {
             connection.createStatement().use { it.executeUpdate("CREATE SCHEMA $schemaName") }
         }
         try {
-            val connect = { config.openConnection().apply { schema = schemaName } }
-            val projects = PostgresProjectRepository(connect).also { it.initialize() }
-            val repository = PostgresDeploymentRepository(connect).also { it.initialize() }
-            val storage = SiteStorage(root)
-            val service = PublishingService(projects, repository, storage, "http://localhost:8081")
-            val owner = checkNotNull(PostgresAuthRepository(connect).create("owner", "unused-in-repository-test"))
-            val project = projects.create("Persistent site", owner.id)
-            val first = service.publish(project.id, ByteReadChannel(zipBytes("index.html" to "first")))
-            val second = service.publish(project.id, ByteReadChannel(zipBytes("index.html" to "second")))
-            assertNotEquals(first.deployment.id, second.deployment.id)
-            val reopened = PostgresDeploymentRepository(connect).also { it.initialize() }
-            assertEquals(second.deployment.id, reopened.active(project.id)?.id)
-            assertEquals(second.deployment, reopened.active(project.id))
-            assertEquals("second", Files.readString(SiteStorage(root).file(second.deployment.id, "")!!))
+            config.createDataSource().use { database ->
+                val connect = { database.connection.apply { schema = schemaName } }
+                val projects = PostgresProjectRepository(connect).also { it.initialize() }
+                val repository = PostgresDeploymentRepository(connect).also { it.initialize() }
+                val storage = SiteStorage(root)
+                val service = PublishingService(projects, repository, storage, "http://localhost:8081")
+                val owner = checkNotNull(PostgresAuthRepository(connect).create("owner", "unused-in-repository-test"))
+                val project = projects.create("Persistent site", owner.id)
+                val first = service.publish(project.id, ByteReadChannel(zipBytes("index.html" to "first")))
+                val second = service.publish(project.id, ByteReadChannel(zipBytes("index.html" to "second")))
+                assertNotEquals(first.deployment.id, second.deployment.id)
+                val reopened = PostgresDeploymentRepository(connect).also { it.initialize() }
+                assertEquals(second.deployment.id, reopened.active(project.id)?.id)
+                assertEquals(second.deployment, reopened.active(project.id))
+                assertEquals("second", Files.readString(SiteStorage(root).file(second.deployment.id, "")!!))
 
-            assertFailsWith<SQLException> { reopened.publish(first.deployment) }
-            assertEquals(second.deployment.id, reopened.active(project.id)?.id)
-            assertFailsWith<PublishingException> {
-                service.publish(project.id, ByteReadChannel(zipBytes("index.html" to "bad", "../escape" to "bad")))
+                assertFailsWith<SQLException> { reopened.publish(first.deployment) }
+                assertEquals(second.deployment.id, reopened.active(project.id)?.id)
+                assertFailsWith<PublishingException> {
+                    service.publish(project.id, ByteReadChannel(zipBytes("index.html" to "bad", "../escape" to "bad")))
+                }
+                assertEquals(second.deployment.id, reopened.active(project.id)?.id)
+                assertEquals("first", Files.readString(storage.file(first.deployment.id, "")!!))
+
+                val beforeRollback = reopened.history(project.id)
+                assertEquals(listOf(second.deployment.id, first.deployment.id), beforeRollback.map { it.id })
+                assertEquals(listOf(true, false), beforeRollback.map { it.isActive })
+                val rollbackService = PublishingService(projects, reopened, SiteStorage(root), "http://localhost:8081")
+                repeat(2) { assertEquals(first, rollbackService.activate(project.id, first.deployment.id)) }
+                val afterRestart = PostgresDeploymentRepository(connect)
+                assertEquals(first.deployment, afterRestart.active(project.id))
+                val afterRollback = afterRestart.history(project.id)
+                assertEquals(beforeRollback.map { it.id }, afterRollback.map { it.id })
+                assertEquals(beforeRollback.map { it.createdAt }, afterRollback.map { it.createdAt })
+                assertEquals(listOf(false, true), afterRollback.map { it.isActive })
+
+                val otherProject = projects.create("Other project", owner.id)
+                assertEquals(emptyList(), reopened.history(otherProject.id))
+                val other = service.publish(otherProject.id, ByteReadChannel(zipBytes("index.html" to "other")))
+                assertNull(reopened.findById(project.id, other.deployment.id))
+                assertNull(reopened.activate(project.id, other.deployment.id))
+                assertNull(reopened.activate(project.id, UUID.randomUUID().toString()))
+                assertEquals(first.deployment, reopened.active(project.id))
+                assertEquals(other.deployment, reopened.active(otherProject.id))
+
+                val third = service.publish(project.id, ByteReadChannel(zipBytes("index.html" to "third")))
+                assertEquals(third.deployment, reopened.active(project.id))
+                assertEquals(3, reopened.history(project.id).size)
             }
-            assertEquals(second.deployment.id, reopened.active(project.id)?.id)
-            assertEquals("first", Files.readString(storage.file(first.deployment.id, "")!!))
-
-            val beforeRollback = reopened.history(project.id)
-            assertEquals(listOf(second.deployment.id, first.deployment.id), beforeRollback.map { it.id })
-            assertEquals(listOf(true, false), beforeRollback.map { it.isActive })
-            val rollbackService = PublishingService(projects, reopened, SiteStorage(root), "http://localhost:8081")
-            repeat(2) { assertEquals(first, rollbackService.activate(project.id, first.deployment.id)) }
-            val afterRestart = PostgresDeploymentRepository(connect)
-            assertEquals(first.deployment, afterRestart.active(project.id))
-            val afterRollback = afterRestart.history(project.id)
-            assertEquals(beforeRollback.map { it.id }, afterRollback.map { it.id })
-            assertEquals(beforeRollback.map { it.createdAt }, afterRollback.map { it.createdAt })
-            assertEquals(listOf(false, true), afterRollback.map { it.isActive })
-
-            val otherProject = projects.create("Other project", owner.id)
-            assertEquals(emptyList(), reopened.history(otherProject.id))
-            val other = service.publish(otherProject.id, ByteReadChannel(zipBytes("index.html" to "other")))
-            assertNull(reopened.findById(project.id, other.deployment.id))
-            assertNull(reopened.activate(project.id, other.deployment.id))
-            assertNull(reopened.activate(project.id, UUID.randomUUID().toString()))
-            assertEquals(first.deployment, reopened.active(project.id))
-            assertEquals(other.deployment, reopened.active(otherProject.id))
-
-            val third = service.publish(project.id, ByteReadChannel(zipBytes("index.html" to "third")))
-            assertEquals(third.deployment, reopened.active(project.id))
-            assertEquals(3, reopened.history(project.id).size)
         } finally {
             config.openConnection().use { connection ->
                 connection.createStatement().use { it.executeUpdate("DROP SCHEMA $schemaName CASCADE") }

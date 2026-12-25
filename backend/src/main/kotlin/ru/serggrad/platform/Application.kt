@@ -42,30 +42,30 @@ fun main() {
     require(sitePort != null && sitePort in 1..65535 && sitePort != port) {
         "SITE_PORT must be between 1 and 65535 and different from PORT"
     }
-    val projects = postgresRepository()
-    val config = DatabaseConfig.fromEnvironment()
-    val auth = AuthService(PostgresAuthRepository(config::openConnection))
-    val deployments = PostgresDeploymentRepository(config::openConnection).also { it.initialize() }
-    val service = PublishingService(
-        projects,
-        deployments,
-        SiteStorage(Path.of(System.getenv("DATA_DIR") ?: "data")),
-        System.getenv("SITE_BASE_URL") ?: "http://localhost:$sitePort",
-    )
-    val sites = embeddedServer(Netty, host = host, port = sitePort) { siteModule(service) }
-    val api = embeddedServer(Netty, host = host, port = port) { module(projects, service, auth) }
-    try {
-        sites.start(wait = false)
-        api.start(wait = true)
-    } finally {
-        api.stop(1000, 3000)
-        sites.stop(1000, 3000)
+    DatabaseConfig.fromEnvironment().createDataSource().use { database ->
+        val connect = { database.connection }
+        val projects = PostgresProjectRepository(connect).also { it.initialize() }
+        val auth = AuthService(PostgresAuthRepository(connect))
+        val deployments = CachedDeploymentRepository(PostgresDeploymentRepository(connect).also { it.initialize() })
+        val service = PublishingService(
+            projects,
+            deployments,
+            SiteStorage(Path.of(System.getenv("DATA_DIR") ?: "data")),
+            System.getenv("SITE_BASE_URL") ?: "http://localhost:$sitePort",
+        )
+        val sites = embeddedServer(Netty, host = host, port = sitePort) { siteModule(service) }
+        val api = embeddedServer(Netty, host = host, port = port) { module(projects, service, auth) }
+        try {
+            sites.start(wait = false)
+            api.start(wait = true)
+        } finally {
+            try {
+                api.stop(1000, 3000)
+            } finally {
+                sites.stop(1000, 3000)
+            }
+        }
     }
-}
-
-private fun postgresRepository(): ProjectRepository {
-    val config = DatabaseConfig.fromEnvironment()
-    return PostgresProjectRepository(config::openConnection).also { it.initialize() }
 }
 
 fun Application.module(repository: ProjectRepository, publishing: PublishingService? = null, auth: AuthService) {

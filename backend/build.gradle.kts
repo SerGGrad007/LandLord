@@ -18,6 +18,7 @@ dependencies {
     implementation("io.ktor:ktor-serialization-kotlinx-json:$ktorVersion")
     implementation("io.ktor:ktor-server-status-pages:$ktorVersion")
     implementation("org.postgresql:postgresql:42.7.15")
+    implementation("com.zaxxer:HikariCP:7.1.0")
     implementation("ch.qos.logback:logback-classic:1.5.21")
 
     testImplementation(kotlin("test-junit5"))
