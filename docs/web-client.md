@@ -4,7 +4,11 @@ The `web` module is a Kotlin/JS browser application. Its Russian management UI
 creates projects, uploads ZIP files, opens publications and activates saved versions.
 It shares serializable API contracts with the backend through the `shared` module.
 
-## Run
+## Run locally with Gradle
+
+For the full Docker setup, see [Docker instructions](docker.md).
+Stop a running application container with `docker compose stop app` before starting
+the backend locally, so ports 8080 and 8081 are free.
 
 Run these commands from the repository root with JDK 21 and Docker Desktop:
 
@@ -35,6 +39,7 @@ artifact. Gradle builds `:web:jsBrowserDistribution` and copies its files to the
 backend's `web` resource package. `:backend:run`, distributions and the JAR therefore
 use the same assembled client. A separate development server and CORS are not needed.
 After changing web sources, stop and restart `:backend:run` to rebuild assets.
+For Docker, rebuild with `docker compose up --build -d --wait`.
 
 The management application and API share port 8080. Published, user-uploaded
 sites remain on port 8081 with their existing browser restrictions. The UI never

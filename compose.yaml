@@ -1,4 +1,36 @@
 services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    init: true
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/platform
+      DATABASE_USER: ${DATABASE_USER:-platform}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env or PowerShell}
+      HOST: 0.0.0.0
+      PORT: "8080"
+      SITE_PORT: "8081"
+      SITE_BASE_URL: ${SITE_BASE_URL:-http://localhost:8081}
+      DATA_DIR: /app/data
+    ports:
+      - "127.0.0.1:${PORT:-8080}:8080"
+      - "127.0.0.1:${SITE_PORT:-8081}:8081"
+    volumes:
+      - type: bind
+        source: ${DATA_DIR:-./data}
+        target: /app/data
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "--max-time", "3", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    stop_grace_period: 20s
+
   db:
     image: postgres:17
     environment:
