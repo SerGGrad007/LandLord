@@ -116,4 +116,3 @@ docker compose up
 - [Удаление проектов, версий и очистка](docs/project-lifecycle.md).
 - [Веб-клиент и локальный запуск](docs/web-client.md), [структура репозитория](docs/repository-structure.md).
 - [CI и отчёты проверок](docs/ci.md).
-- [Структура презентации и заметки к выступлению](docs/presentation-outline.md).
