@@ -1,0 +1,887 @@
+openapi: 3.0.3
+info:
+  title: LandLord API
+  version: '2026-12-26'
+  description: Контракт текущего локального прототипа. Панель и API — порт 8080, сайты — 8081. Авторизация — непрозрачный
+    Bearer-токен. Чужие проекты скрываются ответом 404. AI, Android и публичный HTTPS ещё не реализованы. Файл описания
+    не добавляет Swagger UI в backend.
+servers:
+- url: http://localhost:8080
+  description: Локальный API и веб-панель
+tags:
+- name: System
+  description: Проверка HTTP-сервера
+- name: Auth
+  description: Аккаунты и сессии
+- name: Projects
+  description: Проекты текущего пользователя
+- name: Deployments
+  description: Версии и активная публикация
+- name: Sites
+  description: Выдача опубликованных файлов без авторизации
+security:
+- bearerAuth: []
+paths:
+  /health:
+    get:
+      operationId: health
+      summary: Работа HTTP-сервера
+      tags:
+      - System
+      security: []
+      responses:
+        '200':
+          description: HTTP-сервер отвечает. Это не проверка БД.
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: OK
+  /api/auth/register:
+    post:
+      operationId: register
+      summary: Зарегистрироваться
+      tags:
+      - Auth
+      security: []
+      description: Не более 8192 байт JSON. Возвращает токен на 24 часа.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrationCredentials'
+      responses:
+        '201':
+          description: Аккаунт и сессия созданы.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/AuthBusy'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/auth/login:
+    post:
+      operationId: login
+      summary: Войти
+      tags:
+      - Auth
+      security: []
+      description: Не более 8192 байт JSON. Лимит попыток общий с регистрацией.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginCredentials'
+      responses:
+        '200':
+          description: Создана новая сессия на 24 часа.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/AuthBusy'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/auth/me:
+    get:
+      operationId: currentUser
+      summary: Получить текущего пользователя
+      tags:
+      - Auth
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Текущий аккаунт.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/auth/logout:
+    post:
+      operationId: logout
+      summary: Завершить текущую сессию
+      tags:
+      - Auth
+      security:
+      - bearerAuth: []
+      description: Удаляет только текущую сессию. Повторный выход с тем же токеном возвращает 401.
+      responses:
+        '204':
+          description: Сессия удалена. Тела ответа нет.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/projects:
+    get:
+      operationId: listProjects
+      summary: Список своих проектов
+      tags:
+      - Projects
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: По дате создания и ID по убыванию; пагинации нет.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Project'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createProject
+      summary: Создать проект
+      tags:
+      - Projects
+      security:
+      - bearerAuth: []
+      description: Владелец берётся из сессии. Передавать ownerId в запросе нельзя.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProjectRequest'
+      responses:
+        '201':
+          description: Проект создан.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Относительный адрес проекта.
+              example: /api/projects/00000000-0000-0000-0000-000000000001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/projects/{id}:
+    get:
+      operationId: getProject
+      summary: Получить свой проект
+      tags:
+      - Projects
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Проект.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      operationId: renameProject
+      summary: Переименовать свой проект
+      tags:
+      - Projects
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenameProjectRequest'
+      responses:
+        '200':
+          description: Проект с новым именем, прежними ID и адресом сайта.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: deleteProject
+      summary: Удалить свой проект и все версии
+      tags:
+      - Projects
+      security:
+      - bearerAuth: []
+      description: Необратимо. Повторное удаление возвращает 404. После завершения новые запросы сайта дают 404.
+      responses:
+        '204':
+          description: Метаданные удалены. Очистка файлов может завершиться позже при проблеме с диском; тела ответа
+            нет.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    parameters:
+    - $ref: '#/components/parameters/ProjectId'
+  /api/projects/{id}/deployments:
+    get:
+      operationId: listDeployments
+      summary: История версий своего проекта
+      tags:
+      - Deployments
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Версии по дате и ID по убыванию. Пустой список для проекта без версий.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeploymentVersion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: publishZip
+      summary: Загрузить ZIP и опубликовать новую версию
+      tags:
+      - Deployments
+      security:
+      - bearerAuth: []
+      description: 'Тело запроса — ZIP, не multipart/form-data и не JSON. В корне обязателен index.html. Лимиты:
+        10485760 байт архива, 52428800 байт распакованных файлов, 1000 записей ZIP, включая каталоги. Принимается
+        готовая статическая сборка.'
+      requestBody:
+        required: true
+        content:
+          application/zip:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '201':
+          description: Версия создана и стала активной.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Publication'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '429':
+          $ref: '#/components/responses/UploadBusy'
+    parameters:
+    - $ref: '#/components/parameters/ProjectId'
+  /api/projects/{id}/deployments/{deploymentId}:
+    delete:
+      operationId: deleteDeployment
+      summary: Удалить неактивную версию
+      tags:
+      - Deployments
+      security:
+      - bearerAuth: []
+      description: ACTIVE_DEPLOYMENT при попытке удалить активную версию. Версия другого проекта не доступна.
+      responses:
+        '204':
+          description: Версия удалена из БД; очистка файлов при сбое повторится позже. Тела ответа нет.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    parameters:
+    - $ref: '#/components/parameters/ProjectId'
+    - $ref: '#/components/parameters/DeploymentId'
+  /api/projects/{id}/publication:
+    get:
+      operationId: getPublication
+      summary: Текущая публикация своего проекта
+      tags:
+      - Deployments
+      security:
+      - bearerAuth: []
+      description: Если владелец известен, но публикации нет, 404 NOT_PUBLISHED. Для чужого проекта — 404 PROJECT_NOT_FOUND.
+      responses:
+        '200':
+          description: Активная версия и адрес сайта.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Publication'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      operationId: activateDeployment
+      summary: Активировать сохранённую версию
+      tags:
+      - Deployments
+      security:
+      - bearerAuth: []
+      description: Проверяет наличие и размеры файлов версии. Повторная активация той же версии допускается.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivatePublicationRequest'
+      responses:
+        '200':
+          description: Выбранная версия и неизменный адрес проекта.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Publication'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    parameters:
+    - $ref: '#/components/parameters/ProjectId'
+  /sites/{projectId}:
+    get:
+      operationId: siteRedirect
+      summary: Добавить завершающий слеш к адресу сайта
+      tags:
+      - Sites
+      security: []
+      description: Проверяется формат UUID. Для корректного UUID перенаправление выполняется даже до проверки существования
+        проекта.
+      responses:
+        '302':
+          description: Переход к URL с завершающим слешем.
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Адрес со слешем.
+        '404':
+          description: Сайт или файл отсутствует либо путь небезопасен.
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: Not found
+        '500':
+          description: Ошибка выдачи сайта.
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: Site unavailable
+    parameters:
+    - $ref: '#/components/parameters/PublicProjectId'
+    servers:
+    - url: http://localhost:8081
+      description: Публичная выдача сайтов в локальном экземпляре; другой порт, тот же JVM-процесс.
+  /sites/{projectId}/:
+    get:
+      operationId: siteIndex
+      summary: Открыть опубликованный сайт
+      tags:
+      - Sites
+      security: []
+      responses:
+        '200':
+          description: index.html активной версии.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              example: no-store
+            X-Content-Type-Options:
+              schema:
+                type: string
+              example: nosniff
+            Content-Security-Policy:
+              schema:
+                type: string
+              example: sandbox allow-scripts
+            Access-Control-Allow-Origin:
+              schema:
+                type: string
+              example: '*'
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: Сайт или файл отсутствует либо путь небезопасен.
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: Not found
+        '500':
+          description: Ошибка выдачи сайта.
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: Site unavailable
+    parameters:
+    - $ref: '#/components/parameters/PublicProjectId'
+    servers:
+    - url: http://localhost:8081
+      description: Публичная выдача сайтов в локальном экземпляре; другой порт, тот же JVM-процесс.
+  /sites/{projectId}/{assetPath}:
+    get:
+      operationId: siteAsset
+      summary: Получить файл опубликованного сайта
+      tags:
+      - Sites
+      security: []
+      description: assetPath обозначает весь относительный путь, например assets/style.css. Backend принимает несколько
+        сегментов. OpenAPI не имеет универсального wildcard-параметра; для вложенных путей используйте браузер или
+        curl с обычными слешами. SPA fallback отсутствует.
+      responses:
+        '200':
+          description: Файл активной версии; Content-Type определяется файлом.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              example: no-store
+            X-Content-Type-Options:
+              schema:
+                type: string
+              example: nosniff
+            Content-Security-Policy:
+              schema:
+                type: string
+              example: sandbox allow-scripts
+            Access-Control-Allow-Origin:
+              schema:
+                type: string
+              example: '*'
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
+        '302':
+          description: Переход к URL с завершающим слешем.
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Адрес со слешем.
+        '404':
+          description: Сайт или файл отсутствует либо путь небезопасен.
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: Not found
+        '500':
+          description: Ошибка выдачи сайта.
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: Site unavailable
+    parameters:
+    - $ref: '#/components/parameters/PublicProjectId'
+    - $ref: '#/components/parameters/AssetPath'
+    servers:
+    - url: http://localhost:8081
+      description: Публичная выдача сайтов в локальном экземпляре; другой порт, тот же JVM-процесс.
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque session token
+      description: 64 шестнадцатеричных символа, выдаётся при регистрации/входе; срок действия 24 часа.
+  parameters:
+    ProjectId:
+      name: id
+      in: path
+      required: true
+      description: UUID своего проекта.
+      schema:
+        type: string
+        format: uuid
+    DeploymentId:
+      name: deploymentId
+      in: path
+      required: true
+      description: UUID версии внутри проекта.
+      schema:
+        type: string
+        format: uuid
+    PublicProjectId:
+      name: projectId
+      in: path
+      required: true
+      description: UUID опубликованного проекта.
+      schema:
+        type: string
+        format: uuid
+    AssetPath:
+      name: assetPath
+      in: path
+      required: true
+      description: Относительный путь к файлу или каталогу, включая вложенные сегменты.
+      schema:
+        type: string
+        example: assets/style.css
+  schemas:
+    ApiError:
+      type: object
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+      additionalProperties: false
+    User:
+      type: object
+      required:
+      - id
+      - username
+      - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+          minLength: 3
+          maxLength: 32
+          pattern: ^[a-z0-9][a-z0-9_.-]{2,31}$
+        createdAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+    RegistrationCredentials:
+      type: object
+      required:
+      - username
+      - password
+      properties:
+        username:
+          type: string
+          description: 'Перед проверкой обрезаются пробелы по краям и применяется lowercase. Результат: 3–32 ASCII-символа
+            [a-z0-9][a-z0-9_.-]{2,31}.'
+          example: student
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          description: 12–128 кодовых единиц UTF-16, без trim.
+          example: example-password-123
+      additionalProperties: false
+    LoginCredentials:
+      type: object
+      required:
+      - username
+      - password
+      properties:
+        username:
+          type: string
+          description: До 128 кодовых единиц UTF-16 во входной строке; при поиске trim и lowercase.
+          example: student
+        password:
+          type: string
+          format: password
+          writeOnly: true
+          description: От 1 до 128 кодовых единиц UTF-16. Проверяется существующий пароль.
+          example: example-password-123
+      additionalProperties: false
+    AuthResponse:
+      type: object
+      required:
+      - user
+      - token
+      - expiresAt
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        token:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          description: Непрозрачный токен сессии, не JWT.
+        expiresAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+    Project:
+      type: object
+      required:
+      - id
+      - name
+      - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        createdAt:
+          type: string
+          format: date-time
+        ownerId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Nullable в общей модели для старых проектов; эти проекты скрыты из API управления.
+      additionalProperties: false
+    CreateProjectRequest:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          description: 'После trim: 1–80 кодовых единиц UTF-16.'
+          example: Портфолио
+      additionalProperties: false
+    RenameProjectRequest:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          description: 'После trim: 1–80 кодовых единиц UTF-16. Адрес проекта сохраняется.'
+          example: Новое портфолио
+      additionalProperties: false
+    Deployment:
+      type: object
+      required:
+      - id
+      - projectId
+      - createdAt
+      - fileCount
+      - totalBytes
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        fileCount:
+          type: integer
+          format: int32
+          minimum: 1
+        totalBytes:
+          type: integer
+          format: int64
+          minimum: 0
+      additionalProperties: false
+    Publication:
+      type: object
+      required:
+      - deployment
+      - url
+      properties:
+        deployment:
+          $ref: '#/components/schemas/Deployment'
+        url:
+          type: string
+          format: uri
+          description: Адрес из SITE_BASE_URL и ID проекта.
+          example: http://localhost:8081/sites/00000000-0000-0000-0000-000000000001/
+      additionalProperties: false
+    ActivatePublicationRequest:
+      type: object
+      required:
+      - deploymentId
+      properties:
+        deploymentId:
+          type: string
+          format: uuid
+      additionalProperties: false
+    DeploymentVersion:
+      type: object
+      required:
+      - id
+      - projectId
+      - createdAt
+      - fileCount
+      - totalBytes
+      - isActive
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        fileCount:
+          type: integer
+          format: int32
+          minimum: 1
+        totalBytes:
+          type: integer
+          format: int64
+          minimum: 0
+        isActive:
+          type: boolean
+      additionalProperties: false
+  responses:
+    BadRequest:
+      description: 'Неверное тело, имя или идентификатор: INVALID_REQUEST, INVALID_NAME, INVALID_ID, INVALID_DEPLOYMENT_ID;
+        для регистрации также INVALID_USERNAME, INVALID_PASSWORD; для ZIP — INVALID_ZIP.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Unauthorized:
+      description: 'UNAUTHENTICATED: нет действующей сессии. Для входа INVALID_CREDENTIALS: неверный логин или пароль.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+          example: Bearer
+          description: Схема авторизации.
+    NotFound:
+      description: 'PROJECT_NOT_FOUND: проект отсутствует или принадлежит другому пользователю. DEPLOYMENT_NOT_FOUND:
+        версия отсутствует в проекте. NOT_PUBLISHED: проект ещё не опубликован.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Conflict:
+      description: USERNAME_TAKEN при регистрации; DEPLOYMENT_FILES_UNAVAILABLE при активации; ACTIVE_DEPLOYMENT
+        при удалении активной версии.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    TooLarge:
+      description: 'AUTH_BODY_TOO_LARGE: тело входа/регистрации больше 8192 байт. UPLOAD_LIMIT_EXCEEDED: превышен
+        лимит ZIP, распакованных данных или записей.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    UnsupportedMediaType:
+      description: 'UNSUPPORTED_MEDIA_TYPE: неверный Content-Type. JSON для форм API, application/zip для загрузки
+        сайта.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    AuthBusy:
+      description: 'AUTH_RATE_LIMITED: больше 20 попыток входа/регистрации с одного адреса в минуту либо заполнен
+        лимит адресов; AUTH_BUSY: заняты два слота проверки пароля.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+      headers:
+        Retry-After:
+          schema:
+            type: string
+          example: '60'
+          description: Повторить позднее, значение в секундах.
+    UploadBusy:
+      description: 'UPLOAD_BUSY: заняты два слота заявок на загрузку. Изменения хранилища выполняются последовательно.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    InternalError:
+      description: 'INTERNAL_ERROR: внутренняя ошибка, подробности только в серверном логе.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
